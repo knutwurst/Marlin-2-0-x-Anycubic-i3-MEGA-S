@@ -37,7 +37,7 @@ namespace ExtUI {
   void onStartup()        { AnycubicTouchscreen.Setup(); }
   void onIdle()           { AnycubicTouchscreen.CommandScan(); }
   void onPrinterKilled(FSTR_P const error, FSTR_P const component) { AnycubicTouchscreen.KillTFT(); }
-  void onMediaInserted()  { AnycubicTouchscreen.SDCardStateChange(true); }
+  void onMediaMounted()   { AnycubicTouchscreen.SDCardStateChange(true); }
   void onMediaError()     { AnycubicTouchscreen.SDCardError(); }
   void onMediaRemoved()   { AnycubicTouchscreen.SDCardStateChange(false); }
   void onPlayTone(const uint16_t frequency, const uint16_t duration) {
@@ -99,7 +99,7 @@ namespace ExtUI {
       #endif
     }
 
-    void onMeshUpdate(const int8_t xpos, const int8_t ypos, const_float_t zval) {
+    void onMeshUpdate(const int8_t xpos, const int8_t ypos, const float zval) {
       // Called when any mesh points are updated
     }
 
@@ -115,7 +115,7 @@ namespace ExtUI {
   #endif
 
   #if HAS_PID_HEATING
-    void onPidTuning(const result_t rst) {
+    void onPIDTuning(const pidresult_t rst) {
       // Called for temperature PID tuning result
     }
   #endif

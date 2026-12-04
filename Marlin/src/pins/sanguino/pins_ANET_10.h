@@ -54,7 +54,7 @@
  * Requires this Arduino IDE extension for Boards Manager:
  * https://github.com/Lauszus/Sanguino
  *
- * Follow the installation instructions at https://learn.sparkfun.com/pages/CustomBoardsArduino
+ * Follow the installation instructions at https://learn.sparkfun.com/tutorials/installing-board-definitions-in-the-arduino-ide
  * Just use this JSON URL instead of Sparkfun's:
  * https://raw.githubusercontent.com/Lauszus/Sanguino/master/package_lauszus_sanguino_index.json
  *
@@ -76,7 +76,6 @@
  *   Anet Schematics                    - https://github.com/ralf-e/ANET-3D-Board-V1.0
  *   Wiring RRDFG Smart Controller      - https://www.thingiverse.com/thing:2103748
  *   SkyNet3D Anet software development - https://github.com/SkyNet3D/Marlin/
- *   Anet Users / Skynet SW on Facebook - https://www.facebook.com/skynet3ddevelopment/
  *
  *   Many thanks to Hans Raaf (@oderwat) for developing the Anet-specific software and supporting the Anet community.
  */
@@ -148,7 +147,7 @@
 //
 // Misc. Functions
 //
-#define SDSS                                  31
+#define SD_SS_PIN                             31
 #define LED_PIN                               -1
 
 /**
@@ -178,13 +177,13 @@
  * Only the following displays are supported:
  *  ZONESTAR_LCD
  *  ANET_FULL_GRAPHICS_LCD
- *  ANET_FULL_GRAPHICS_LCD_ALT_WIRING
+ *  CTC_A10S_A13
  *  REPRAP_DISCOUNT_FULL_GRAPHIC_SMART_CONTROLLER
  */
 
 #if HAS_WIRED_LCD
 
-  #define LCD_SDSS                   EXP1_06_PIN
+  #define LCD_SDSS_PIN               EXP1_06_PIN
 
   #if HAS_ADC_BUTTONS
 
@@ -203,10 +202,10 @@
     // display using an adapter board. See https://aisler.net/benlye/anet-lcd-adapter/pcb
     // See below for alternative pin definitions for use with https://www.thingiverse.com/thing:2103748
 
-    #if ENABLED(ANET_FULL_GRAPHICS_LCD_ALT_WIRING)
+    #if ENABLED(CTC_A10S_A13)
 
       /**
-       * ANET_FULL_GRAPHICS_LCD_ALT_WIRING pinout
+       * CTC_A10S_A13 pinout
        *
        *           ------
        *      GND | 1  2 | 5V

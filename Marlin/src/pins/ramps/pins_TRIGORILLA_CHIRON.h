@@ -39,10 +39,10 @@
 
 /*
 #if MB(TRIGORILLA_14_11)
-  #define SERVO0_PIN 11
-  #define SERVO1_PIN 6
-  #define SERVO2_PIN 5
-  #define SERVO3_PIN 4
+  #define SERVO0_PIN                          11
+  #define SERVO1_PIN                           6
+  #define SERVO2_PIN                           5
+  #define SERVO3_PIN                           4
 #endif
 */
 
@@ -63,10 +63,10 @@
 #define TG_FAN0_PIN                            9  // Anycubic Kossel: Usually the part cooling fan
 #define TG_FAN1_PIN                            7  // Anycubic Kossel: Unused
 #define TG_FAN2_PIN                           44  // Anycubic Kossel: Hotend fan
-#define CONTROLLER_FAN_PIN                    TG_FAN1_PIN
+#define CONTROLLER_FAN_PIN           TG_FAN1_PIN
 #define FIL_RUNOUT_PIN                        33
 #define BEEPER_PIN                            31
-#define SDSS                                  53
+#define SD_SS_PIN                             53
 #define LED_PIN                               13
 #define SD_DETECT_PIN                         49
 // Remap MOSFET pins to common usages:
@@ -81,7 +81,7 @@
   #else
     // EEB
     #define RAMPS_D8_PIN       TG_HEATER_BED_PIN
-    #define FAN0_PIN                  TG_FAN0_PIN  // Override pin 4 in pins_RAMPS.h
+    #define FAN0_PIN                 TG_FAN0_PIN  // Override pin 4 in pins_RAMPS.h
   #endif
 #elif TEMP_SENSOR_BED
   // EFB (Anycubic Kossel default)
@@ -96,11 +96,11 @@
 #if HOTENDS > 1 || TEMP_SENSOR_BED                // EEF, EEB, EFB
   #define FAN1_PIN                   TG_FAN1_PIN
 #endif
-#define FAN2_PIN                TG_FAN2_PIN
+#define FAN2_PIN                     TG_FAN2_PIN
 
 #ifdef POWER_OUTAGE_TEST
-  #define OUTAGETEST_PIN       79
-  #define OUTAGECON_PIN        58
+  #define OUTAGETEST_PIN                      79
+  #define OUTAGECON_PIN                       58
 #endif
 
 #include "pins_RAMPS_CHIRON.h"
@@ -112,7 +112,7 @@
 #if 0 && HAS_SPI_LCD
 
   // LCD Display output pins
-  #if BOTH(NEWPANEL, PANEL_ONE)
+  #if ALL(NEWPANEL, PANEL_ONE)
     #undef LCD_PINS_D6
     #define LCD_PINS_D6                       57
   #endif

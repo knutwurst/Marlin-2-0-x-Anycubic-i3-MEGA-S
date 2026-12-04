@@ -203,7 +203,7 @@ class AnycubicTouchscreenClass {
     void OnPrintTimerPaused();
     void OnPrintTimerStopped();
 
-#if BOTH(ANYCUBIC_TFT_DEBUG, KNUTWURST_DGUS2_TFT)
+#if ALL(ANYCUBIC_TFT_DEBUG, KNUTWURST_DGUS2_TFT)
     void Command(const char* const command);
 #endif
 

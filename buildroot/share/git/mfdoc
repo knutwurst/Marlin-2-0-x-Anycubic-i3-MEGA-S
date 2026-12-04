@@ -28,7 +28,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-MFINFO=$(mfinfo "$@") || exit 1
+MFINFO=$(mfinfo) || exit 1
 IFS=' ' read -a INFO <<< "$MFINFO"
 ORG=${INFO[0]}
 REPO=${INFO[2]}
@@ -47,6 +47,11 @@ opensite() {
     "$OPEN" "$URL"
   fi
 }
+
+if [[ $TEST == 1 ]]; then
+  echo "Testing MarlinDocumentation..."
+  exec bundle exec jekyll build
+fi
 
 echo "Previewing MarlinDocumentation..."
 

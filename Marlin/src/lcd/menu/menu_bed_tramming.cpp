@@ -36,11 +36,8 @@
   #include "../../feature/bedlevel/bedlevel.h"
 #endif
 
-#ifndef BED_TRAMMING_Z_HOP
-  #define BED_TRAMMING_Z_HOP 4.0
-#endif
-#ifndef BED_TRAMMING_HEIGHT
-  #define BED_TRAMMING_HEIGHT 0.0
+#if ALL(HAS_STOWABLE_PROBE, BED_TRAMMING_USE_PROBE) && DISABLED(BLTOUCH)
+  #define NEEDS_PROBE_DEPLOY 1
 #endif
 
 #if ENABLED(BED_TRAMMING_USE_PROBE)
@@ -97,38 +94,38 @@ constexpr xy_pos_t lf { (X_MIN_BED) + inset_lfrb[0], (Y_MIN_BED) + inset_lfrb[1]
 static int8_t bed_corner;
 
 /**
- * Select next corner coordinates
+ * Move to the next corner coordinates
  */
-static void _lcd_bed_tramming_get_next_position() {
+static void _lcd_goto_next_corner() {
+  xy_pos_t corner_point = lf;                     // Left front
 
   if (tramming_3_points) {
     if (bed_corner >= available_points) bed_corner = 0; // Above max position -> move back to first corner
     switch (bed_corner) {
       case 0 ... 1:
         // First two corners set explicitly by the configuration
-        current_position = lf;                       // Left front
         switch (lco[bed_corner]) {
-          case RF: current_position.x = rb.x; break; // Right Front
-          case RB: current_position   = rb;   break; // Right Back
-          case LB: current_position.y = rb.y; break; // Left Back
+          case RF: corner_point.x = rb.x; break;  // Right Front
+          case RB: corner_point   = rb;   break;  // Right Back
+          case LB: corner_point.y = rb.y; break;  // Left Back
         }
         break;
 
       case 2:
         // Determine which edge to probe for 3rd point
-        current_position.set(lf.x + (rb.x - lf.x) / 2, lf.y + (rb.y - lf.y) / 2);
-        if ((lco[0] == LB && lco[1] == RB) || (lco[0] == RB && lco[1] == LB)) current_position.y = lf.y; // Front Center
-        if ((lco[0] == LF && lco[1] == LB) || (lco[0] == LB && lco[1] == LF)) current_position.x = rb.x; // Center Right
-        if ((lco[0] == RF && lco[1] == RB) || (lco[0] == RB && lco[1] == RF)) current_position.x = lf.x; // Left Center
-        if ((lco[0] == LF && lco[1] == RF) || (lco[0] == RF && lco[1] == LF)) current_position.y = rb.y; // Center Back
-        #if DISABLED(BED_TRAMMING_INCLUDE_CENTER) && ENABLED(BED_TRAMMING_USE_PROBE)
+        corner_point.set(lf.x + (rb.x - lf.x) / 2, lf.y + (rb.y - lf.y) / 2);
+        if ((lco[0] == LB && lco[1] == RB) || (lco[0] == RB && lco[1] == LB)) corner_point.y = lf.y; // Front Center
+        if ((lco[0] == LF && lco[1] == LB) || (lco[0] == LB && lco[1] == LF)) corner_point.x = rb.x; // Center Right
+        if ((lco[0] == RF && lco[1] == RB) || (lco[0] == RB && lco[1] == RF)) corner_point.x = lf.x; // Left Center
+        if ((lco[0] == LF && lco[1] == RF) || (lco[0] == RF && lco[1] == LF)) corner_point.y = rb.y; // Center Back
+        #if ENABLED(BED_TRAMMING_USE_PROBE) && DISABLED(BED_TRAMMING_INCLUDE_CENTER)
           bed_corner++;  // Must increment the count to ensure it resets the loop if the 3rd point is out of tolerance
         #endif
         break;
 
       #if ENABLED(BED_TRAMMING_INCLUDE_CENTER)
         case 3:
-          current_position.set(X_CENTER, Y_CENTER);
+          corner_point.set(X_CENTER, Y_CENTER);
           break;
       #endif
     }
@@ -136,23 +133,29 @@ static void _lcd_bed_tramming_get_next_position() {
   else {
     // Four-Corner Bed Tramming with optional center
     if (TERN0(BED_TRAMMING_INCLUDE_CENTER, bed_corner == center_index)) {
-      current_position.set(X_CENTER, Y_CENTER);
-      TERN_(BED_TRAMMING_USE_PROBE, good_points--); // Decrement to allow one additional probe point
+      corner_point.set(X_CENTER, Y_CENTER);
     }
     else {
-      current_position = lf;                       // Left front
       switch (lco[bed_corner]) {
-        case RF: current_position.x = rb.x; break; // Right Front
-        case RB: current_position   = rb;   break; // Right Back
-        case LB: current_position.y = rb.y; break; // Left Back
+        case RF: corner_point.x = rb.x; break;  // Right Front
+        case RB: corner_point   = rb;   break;  // Right Back
+        case LB: corner_point.y = rb.y; break;  // Left Back
       }
     }
   }
+
+  float z = _MIN(motion.position.z + (BED_TRAMMING_Z_HOP), Z_MAX_POS);
+  #if ALL(BED_TRAMMING_USE_PROBE, BLTOUCH)
+    z += bltouch.z_extra_clearance();
+  #endif
+  line_to_z(z);
+  motion.blocking_move_xy(DIFF_TERN(BED_TRAMMING_USE_PROBE, corner_point, probe.offset_xy), manual_feedrate_mm_s.x);
+  #if DISABLED(BED_TRAMMING_USE_PROBE)
+    line_to_z(BED_TRAMMING_HEIGHT);
+    if (++bed_corner >= available_points) bed_corner = 0;
+  #endif
 }
 
-/**
- * Level corners, starting in the front-left corner.
- */
 #if ENABLED(BED_TRAMMING_USE_PROBE)
 
   #define VALIDATE_POINT(X, Y, STR) static_assert(Probe::build_time::can_reach((X), (Y)), \
@@ -172,6 +175,9 @@ static void _lcd_bed_tramming_get_next_position() {
     MenuItem_static::draw(0, GET_TEXT_F(MSG_PROBING_POINT), SS_INVERT); // "Probing Mesh" heading
 
     uint8_t cy = TERN(TFT_COLOR_UI, 3, LCD_HEIGHT - 1), y = LCD_ROW_Y(cy);
+
+    // Enable font background for DWIN
+    TERN_(IS_DWIN_MARLINUI, dwin_font.solid = true);
 
     // Display # of good points found vs total needed
     if (PAGE_CONTAINS(y - (MENU_FONT_HEIGHT), y)) {
@@ -210,32 +216,46 @@ static void _lcd_bed_tramming_get_next_position() {
     MenuItem_confirm::select_screen(
         GET_TEXT_F(TERN(HAS_LEVELING, MSG_BUTTON_LEVEL, MSG_BUTTON_DONE))
       , TERN(HAS_LEVELING, GET_TEXT_F(MSG_BUTTON_BACK), nullptr)
-      , []{ queue.inject(TERN(HAS_LEVELING, F("G29N"), FPSTR(G28_STR))); ui.return_to_status(); }
-      , TERN(HAS_LEVELING, ui.goto_previous_screen_no_defer, []{})
+      , []{
+          tramming_done = true;
+          queue.inject(TERN(HAS_LEVELING, F("G29N"), FPSTR(G28_STR)));
+          ui.goto_previous_screen_no_defer();
+        }
+      , []{
+          tramming_done = true;
+          TERN_(HAS_LEVELING, ui.goto_previous_screen_no_defer());
+          TERN_(NEEDS_PROBE_DEPLOY, probe.stow(true));
+        }
       , GET_TEXT_F(MSG_BED_TRAMMING_IN_RANGE)
     );
   }
 
-  bool _lcd_bed_tramming_probe(bool verify=false) {
-    if (verify) line_to_z(BED_TRAMMING_Z_HOP); // do clearance if needed
-    TERN_(BLTOUCH, if (!bltouch.high_speed_mode) bltouch.deploy()); // Deploy in LOW SPEED MODE on every probe action
-    do_blocking_move_to_z(last_z - BED_TRAMMING_PROBE_TOLERANCE, MMM_TO_MMS(Z_PROBE_FEEDRATE_SLOW)); // Move down to lower tolerance
-    if (TEST(endstops.trigger_state(), Z_MIN_PROBE)) { // check if probe triggered
+  // Probe down and return 'true' if the probe triggered
+  bool _lcd_bed_tramming_probe(const bool verify=false) {
+    if (verify) motion.do_z_clearance_by(BED_TRAMMING_Z_HOP);                         // Do clearance if needed
+    TERN_(BLTOUCH, if (!bltouch.high_speed_mode) bltouch.deploy());                   // Deploy in LOW SPEED MODE on every probe action
+    motion.blocking_move_z(last_z - BED_TRAMMING_PROBE_TOLERANCE, motion.z_probe_slow_mm_s); // Move down to lower tolerance
+    if (TEST(endstops.trigger_state(), Z_MIN_PROBE)) {                                // Probe triggered?
       endstops.hit_on_purpose();
-      set_current_from_steppers_for_axis(Z_AXIS);
-      sync_plan_position();
+      motion.set_current_from_steppers_for_axis(Z_AXIS);
+      motion.sync_plan_position();
 
       TERN_(BLTOUCH, if (!bltouch.high_speed_mode) bltouch.stow()); // Stow in LOW SPEED MODE on every trigger
 
       // Triggered outside tolerance range?
-      if (ABS(current_position.z - last_z) > BED_TRAMMING_PROBE_TOLERANCE) {
-        last_z = current_position.z; // Above tolerance. Set a new Z for subsequent corners.
-        good_points = 0;             // ...and start over
+      if (ABS(motion.position.z - last_z) > BED_TRAMMING_PROBE_TOLERANCE) {
+        last_z = motion.position.z; // Above tolerance. Set a new Z for subsequent corners.
+        good_points = 0;            // ...and start over
       }
-      return true; // probe triggered
+
+      // Raise the probe after the last point to give clearance for stow
+      if (TERN0(NEEDS_PROBE_DEPLOY, good_points == nr_edge_points - 1))
+        motion.do_z_clearance(BED_TRAMMING_Z_HOP);
+
+      return true; // Triggered
     }
-    line_to_z(last_z); // go back to tolerance middle point before raise
-    return false; // probe not triggered
+    line_to_z(last_z); // Go back to tolerance middle point before raise
+    return false; // Not triggered
   }
 
   bool _lcd_bed_tramming_raise() {
@@ -250,15 +270,15 @@ static void _lcd_bed_tramming_get_next_position() {
         endstops.hit_on_purpose();
         TERN_(BED_TRAMMING_AUDIO_FEEDBACK, BUZZ(200, 600));
       }
-      idle();
+      marlin.idle();
     }
     TERN_(BLTOUCH, if (!bltouch.high_speed_mode) bltouch.stow());
     ui.goto_screen(_lcd_draw_probing);
-    return (probe_triggered);
+    return probe_triggered;
   }
 
   void _lcd_test_corners() {
-    bed_corner = TERN(BED_TRAMMING_INCLUDE_CENTER, center_index, 0);
+    bed_corner = TERN0(BED_TRAMMING_INCLUDE_CENTER, center_index);
     last_z = BED_TRAMMING_HEIGHT;
     endstops.enable_z_probe(true);
     good_points = 0;
@@ -267,11 +287,7 @@ static void _lcd_bed_tramming_get_next_position() {
       ui.refresh(LCDVIEW_REDRAW_NOW);
       _lcd_draw_probing();                                // update screen with # of good points
 
-      line_to_z(current_position.z + BED_TRAMMING_Z_HOP + TERN0(BLTOUCH, bltouch.z_extra_clearance())); // clearance
-
-      _lcd_bed_tramming_get_next_position();              // Select next corner coordinates
-      current_position -= probe.offset_xy;                // Account for probe offsets
-      do_blocking_move_to_xy(current_position);           // Goto corner
+      _lcd_goto_next_corner();                            // Goto corner
 
       TERN_(BLTOUCH, if (bltouch.high_speed_mode) bltouch.deploy()); // Deploy in HIGH SPEED MODE
       if (!_lcd_bed_tramming_probe()) {                   // Probe down to tolerance
@@ -298,7 +314,7 @@ static void _lcd_bed_tramming_get_next_position() {
       if (bltouch.high_speed_mode) {
         // In HIGH SPEED MODE do stow and clearance at the very end
         bltouch.stow();
-        do_z_clearance(BED_TRAMMING_Z_HOP);
+        motion.do_z_clearance(BED_TRAMMING_Z_HOP);
       }
     #endif
 
@@ -306,31 +322,26 @@ static void _lcd_bed_tramming_get_next_position() {
     ui.set_selection(true);
   }
 
-#else // !BED_TRAMMING_USE_PROBE
-
-  static void _lcd_goto_next_corner() {
-    line_to_z(BED_TRAMMING_Z_HOP);
-
-    // Select next corner coordinates
-    _lcd_bed_tramming_get_next_position();
-
-    line_to_current_position(manual_feedrate_mm_s.x);
-    line_to_z(BED_TRAMMING_HEIGHT);
-    if (++bed_corner >= available_points) bed_corner = 0;
-  }
-
-#endif // !BED_TRAMMING_USE_PROBE
+#endif // BED_TRAMMING_USE_PROBE
 
 void _lcd_bed_tramming_homing() {
-  _lcd_draw_homing();
-  if (!all_axes_homed()) return;
+  if (!motion.all_axes_homed() && TERN1(NEEDS_PROBE_DEPLOY, probe.deploy())) return;
+
+  #if HAS_LEVELING // Disable leveling so the planner won't mess with us
+    menu_leveling_was_active = planner.leveling_active;
+    set_bed_leveling_enabled(false);
+  #endif
 
   #if ENABLED(BED_TRAMMING_USE_PROBE)
 
-    _lcd_test_corners();
-    if (tramming_done) ui.goto_previous_screen_no_defer();
+    if (!tramming_done) _lcd_test_corners(); // May set tramming_done
+    if (tramming_done) {
+      ui.goto_previous_screen_no_defer();
+      TERN_(NEEDS_PROBE_DEPLOY, probe.stow(true));
+    }
+    tramming_done = true;
     TERN_(HAS_LEVELING, set_bed_leveling_enabled(menu_leveling_was_active));
-    endstops.enable_z_probe(false);
+    TERN_(BLTOUCH, endstops.enable_z_probe(false));
 
   #else // !BED_TRAMMING_USE_PROBE
 
@@ -354,20 +365,28 @@ void _lcd_bed_tramming_homing() {
   #endif // !BED_TRAMMING_USE_PROBE
 }
 
-void _lcd_bed_tramming() {
-  ui.defer_status_screen();
-  if (!all_axes_trusted()) {
-    set_all_unhomed();
-    queue.inject_P(G28_STR);
+#if NEEDS_PROBE_DEPLOY
+
+  void deploy_probe() {
+    if (!tramming_done) probe.deploy(true);
+    ui.goto_screen([]{
+      if (ui.should_draw()) MenuItem_static::draw((LCD_HEIGHT - 1) / 2, GET_TEXT_F(MSG_MANUAL_DEPLOY));
+      if (!probe.deploy() && !tramming_done) _lcd_bed_tramming_homing();
+    });
   }
 
-  // Disable leveling so the planner won't mess with us
-  #if HAS_LEVELING
-    menu_leveling_was_active = planner.leveling_active;
-    set_bed_leveling_enabled(false);
-  #endif
+#endif // NEEDS_PROBE_DEPLOY
 
-  ui.goto_screen(_lcd_bed_tramming_homing);
+void _lcd_bed_tramming() {
+  TERN_(BED_TRAMMING_USE_PROBE, tramming_done = false);
+  ui.defer_status_screen();
+  motion.set_all_unhomed();
+  queue.inject(TERN(CAN_SET_LEVELING_AFTER_G28, F("G28L0"), FPSTR(G28_STR)));
+  ui.goto_screen([]{
+    _lcd_draw_homing();
+    if (!motion.all_axes_homed()) return;
+    TERN(NEEDS_PROBE_DEPLOY, deploy_probe(), ui.goto_screen(_lcd_bed_tramming_homing));
+  });
 }
 
 #endif // HAS_MARLINUI_MENU && LCD_BED_TRAMMING
