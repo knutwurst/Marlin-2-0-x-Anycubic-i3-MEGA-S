@@ -33,16 +33,16 @@
   #if USING_HW_SERIALUSB
     DefaultSerial1 MSerial0(false, Serial);
   #endif
-  #if USING_HW_SERIAL0
+  #if AGCM4_SERIAL_USED(1)
     DefaultSerial2 MSerial1(false, Serial1);
   #endif
-  #if USING_HW_SERIAL1
+  #if AGCM4_SERIAL_USED(2)
     DefaultSerial3 MSerial2(false, Serial2);
   #endif
-  #if USING_HW_SERIAL2
+  #if AGCM4_SERIAL_USED(3)
     DefaultSerial4 MSerial3(false, Serial3);
   #endif
-  #if USING_HW_SERIAL3
+  #if AGCM4_SERIAL_USED(4)
     DefaultSerial5 MSerial4(false, Serial4);
   #endif
 #endif
@@ -61,7 +61,8 @@
 #define GET_COOLER_ADC()            TERN(HAS_TEMP_ADC_COOLER,   PIN_TO_ADC(TEMP_COOLER_PIN),            -1)
 #define GET_BOARD_ADC()             TERN(HAS_TEMP_ADC_BOARD,    PIN_TO_ADC(TEMP_BOARD_PIN),             -1)
 #define GET_SOC_ADC()               TERN(HAS_TEMP_ADC_BOARD,    PIN_TO_ADC(TEMP_BOARD_PIN),             -1)
-#define GET_FILAMENT_WIDTH_ADC()    TERN(FILAMENT_WIDTH_SENSOR, PIN_TO_ADC(FILWIDTH_PIN),               -1)
+#define GET_FILAMENT_WIDTH_ADC()    TERN(HAS_FILWIDTH_ADC,      PIN_TO_ADC(FILWIDTH_PIN),               -1)
+#define GET_FILAMENT2_WIDTH_ADC()   TERN(HAS_FILWIDTH2_ADC,     PIN_TO_ADC(FILWIDTH2_PIN),              -1)
 #define GET_BUTTONS_ADC()           TERN(HAS_ADC_BUTTONS,       PIN_TO_ADC(ADC_KEYPAD_PIN),             -1)
 #define GET_JOY_ADC_X()             TERN(HAS_JOY_ADC_X,         PIN_TO_ADC(JOY_X_PIN),                  -1)
 #define GET_JOY_ADC_Y()             TERN(HAS_JOY_ADC_Y,         PIN_TO_ADC(JOY_Y_PIN),                  -1)
@@ -76,8 +77,8 @@
   || GET_CHAMBER_ADC() == n \
   || GET_PROBE_ADC() == n \
   || GET_COOLER_ADC() == n \
-  || GET_BOARD_ADC() == n \
-  || GET_FILAMENT_WIDTH_ADC() == n \
+  || GET_BOARD_ADC() == n || GET_SOC_ADC() == n \
+  || GET_FILAMENT_WIDTH_ADC() == n || GET_FILAMENT2_WIDTH_ADC() == n \
   || GET_BUTTONS_ADC() == n \
   || GET_JOY_ADC_X() == n || GET_JOY_ADC_Y() == n || GET_JOY_ADC_Z() == n \
   || GET_POWERMON_ADC_CURRENT() == n || GET_POWERMON_ADC_VOLTS() == n \
@@ -140,8 +141,14 @@ enum ADCIndex {
   #if GET_BOARD_ADC() == 0
     TEMP_BOARD,
   #endif
+  #if GET_SOC_ADC() == 0
+    TEMP_SOC,
+  #endif
   #if GET_FILAMENT_WIDTH_ADC() == 0
     FILWIDTH,
+  #endif
+  #if GET_FILAMENT2_WIDTH_ADC() == 0
+    FILWIDTH2,
   #endif
   #if GET_BUTTONS_ADC() == 0
     ADC_KEY,
@@ -203,8 +210,14 @@ enum ADCIndex {
   #if GET_BOARD_ADC() == 1
     TEMP_BOARD,
   #endif
+  #if GET_SOC_ADC() == 1
+    TEMP_SOC,
+  #endif
   #if GET_FILAMENT_WIDTH_ADC() == 1
     FILWIDTH,
+  #endif
+  #if GET_FILAMENT2_WIDTH_ADC() == 1
+    FILWIDTH2,
   #endif
   #if GET_BUTTONS_ADC() == 1
     ADC_KEY,
@@ -322,8 +335,14 @@ enum ADCIndex {
     #if GET_BOARD_ADC() == 0
       TEMP_BOARD_PIN,
     #endif
+    #if GET_SOC_ADC() == 0
+      TEMP_SOC_PIN,
+    #endif
     #if GET_FILAMENT_WIDTH_ADC() == 0
       FILWIDTH_PIN,
+    #endif
+    #if GET_FILAMENT2_WIDTH_ADC() == 0
+      FILWIDTH2_PIN,
     #endif
     #if GET_BUTTONS_ADC() == 0
       ADC_KEYPAD_PIN,
@@ -385,8 +404,14 @@ enum ADCIndex {
     #if GET_BOARD_ADC() == 1
       TEMP_BOARD_PIN,
     #endif
+    #if GET_SOC_ADC() == 1
+      TEMP_SOC_PIN,
+    #endif
     #if GET_FILAMENT_WIDTH_ADC() == 1
       FILWIDTH_PIN,
+    #endif
+    #if GET_FILAMENT2_WIDTH_ADC() == 1
+      FILWIDTH2_PIN,
     #endif
     #if GET_BUTTONS_ADC() == 1
       ADC_KEYPAD_PIN,
@@ -413,7 +438,7 @@ enum ADCIndex {
   #if ADC0_IS_REQUIRED
     Adafruit_ZeroDMA adc0DMAProgram, adc0DMARead;
 
-    static constexpr HAL_DMA_DAC_Registers adc0_dma_regs_list[ADC_COUNT] = {
+    static constexpr HAL_DMA_DAC_Registers adc0_dma_regs_list[] = {
       #if GET_TEMP_0_ADC() == 0
         { PIN_TO_INPUTCTRL(TEMP_0_PIN) },
       #endif
@@ -453,8 +478,14 @@ enum ADCIndex {
       #if GET_BOARD_ADC() == 0
         { PIN_TO_INPUTCTRL(TEMP_BOARD_PIN) },
       #endif
+      #if GET_SOC_ADC() == 0
+        { PIN_TO_INPUTCTRL(TEMP_SOC_PIN) },
+      #endif
       #if GET_FILAMENT_WIDTH_ADC() == 0
         { PIN_TO_INPUTCTRL(FILWIDTH_PIN) },
+      #endif
+      #if GET_FILAMENT2_WIDTH_ADC() == 0
+        { PIN_TO_INPUTCTRL(FILWIDTH2_PIN) },
       #endif
       #if GET_BUTTONS_ADC() == 0
         { PIN_TO_INPUTCTRL(ADC_KEYPAD_PIN) },
@@ -482,7 +513,7 @@ enum ADCIndex {
   #if ADC1_IS_REQUIRED
     Adafruit_ZeroDMA adc1DMAProgram, adc1DMARead;
 
-    static constexpr HAL_DMA_DAC_Registers adc1_dma_regs_list[ADC_COUNT] = {
+    static constexpr HAL_DMA_DAC_Registers adc1_dma_regs_list[] = {
       #if GET_TEMP_0_ADC() == 1
         { PIN_TO_INPUTCTRL(TEMP_0_PIN) },
       #endif
@@ -522,8 +553,14 @@ enum ADCIndex {
       #if GET_BOARD_ADC() == 1
         { PIN_TO_INPUTCTRL(TEMP_BOARD_PIN) },
       #endif
+      #if GET_SOC_ADC() == 1
+        { PIN_TO_INPUTCTRL(TEMP_SOC_PIN) },
+      #endif
       #if GET_FILAMENT_WIDTH_ADC() == 1
         { PIN_TO_INPUTCTRL(FILWIDTH_PIN) },
+      #endif
+      #if GET_FILAMENT2_WIDTH_ADC() == 1
+        { PIN_TO_INPUTCTRL(FILWIDTH2_PIN) },
       #endif
       #if GET_BUTTONS_ADC() == 1
         { PIN_TO_INPUTCTRL(ADC_KEYPAD_PIN) },
@@ -651,7 +688,7 @@ void MarlinHAL::init() {
     #if HAS_SD_DETECT && SD_CONNECTION_IS(ONBOARD)
       SET_INPUT_PULLUP(SD_DETECT_PIN);
     #endif
-    OUT_WRITE(SDSS, HIGH);  // Try to set SDSS inactive before any other SPI users start up
+    OUT_WRITE(SD_SS_PIN, HIGH);  // Try to set SDSS inactive before any other SPI users start up
   #endif
 }
 

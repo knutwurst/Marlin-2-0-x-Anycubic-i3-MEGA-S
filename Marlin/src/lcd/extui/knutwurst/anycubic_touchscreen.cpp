@@ -134,7 +134,7 @@ void AnycubicTouchscreenClass::Setup() {
   flowRateBuffer                 = SM_FLOW_DISP_L;
   live_Zoffset                   = 0.0;
 
-  #if BOTH(SDSUPPORT, HAS_SD_DETECT)
+  #if ALL(SDSUPPORT, HAS_SD_DETECT)
   SET_INPUT_PULLUP(SD_DETECT_PIN);
   #endif
 
@@ -472,7 +472,7 @@ void AnycubicTouchscreenClass::Setup() {
             // Move to pixel position (X and Y together)
             sprintf_P(cvalue, PSTR("G1 X%s Y%s F%i"), ftostr42_52(x_pos), ftostr42_52(y_pos), ftemp);
             queue.enqueue_one_now(cvalue);
-            while (commandsInQueue()) idle();
+            while (commandsInQueue()) marlin.idle();
 
             // Fire laser
             WRITE(HEATER_0_PIN, 1);
@@ -516,7 +516,7 @@ void AnycubicTouchscreenClass::Setup() {
             // Move to pixel position (X and Y together)
             sprintf_P(cvalue, PSTR("G1 X%s Y%s F%i"), ftostr42_52(x_pos), ftostr42_52(y_pos), ftemp);
             queue.enqueue_one_now(cvalue);
-            while (commandsInQueue()) idle();
+            while (commandsInQueue()) marlin.idle();
 
             // Fire laser
             WRITE(HEATER_0_PIN, 1);
@@ -1070,7 +1070,7 @@ void AnycubicTouchscreenClass::RenderCurrentFileList() {
   SEND_PGM("FN ");
   SENDLINE_PGM("");
 
-  if (!isMediaInserted() && !SpecialMenu) {
+  if (!isMediaMounted() && !SpecialMenu) {
     SENDLINE_PGM(SM_SPECIAL_MENU_S);
     SENDLINE_PGM(SM_SPECIAL_MENU_L);
   } else {
@@ -1407,7 +1407,7 @@ void AnycubicTouchscreenClass::RenderCurrentFolder(uint16_t selectedNumber) {
 }
 
 void AnycubicTouchscreenClass::SDCardStateChange(bool isInserted) {
-  #if BOTH(SDSUPPORT, HAS_SD_DETECT)
+  #if ALL(SDSUPPORT, HAS_SD_DETECT)
   if (isInserted) {
     SENDLINE_DBG_PGM("J00", "TFT Serial Debug: SD card state changed... card inserted");
   } else {
@@ -1575,11 +1575,11 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
 
             case 5: // A5 GET CURRENT COORDINATE
               SEND_PGM("A5V X: ");
-              LCD_SERIAL.print(current_position[X_AXIS]);
+              LCD_SERIAL.print(motion.position[X_AXIS]);
               SEND_PGM(" Y: ");
-              LCD_SERIAL.print(current_position[Y_AXIS]);
+              LCD_SERIAL.print(motion.position[Y_AXIS]);
               SEND_PGM(" Z: ");
-              LCD_SERIAL.print(current_position[Z_AXIS]);
+              LCD_SERIAL.print(motion.position[Z_AXIS]);
               SENDLINE_PGM("");
               break;
 
@@ -1587,7 +1587,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   #ifdef SDSUPPORT
               if (isPrintingFromMedia()) {
                 SEND_PGM("A6V ");
-                if (isMediaInserted()) {
+                if (isMediaMounted()) {
                   SENDLINE(ui8tostr3rj(getProgress_percent()));
                 } else {
                   SENDLINE_DBG_PGM("J02", "TFT Serial Debug: No SD Card mounted to return "
@@ -1663,7 +1663,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
               break;
 
             case 12: // A12 kill
-              kill(F(STR_ERR_KILLED));
+              marlin.kill(F(STR_ERR_KILLED));
               break;
 
             case 13: // A13 SELECTION FILE
@@ -1789,7 +1789,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
 
             case 19: // A19 stop stepper drivers
               if (!isPrinting()) {
-                quickstop_stepper();
+                motion.quickstop_stepper();
                 stepper.disable_all_steppers();
               }
 
@@ -1799,9 +1799,9 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
             case 20: // A20 read printing speed
               {
                 if (CodeSeen('S')) {
-                  feedrate_percentage = constrain(CodeValue(), 40, 999);
+                  motion.feedrate_percentage = constrain(CodeValue(), 40, 999);
                 } else {
-                  SEND_PGM_VAL("A20V ", feedrate_percentage);
+                  SEND_PGM_VAL("A20V ", motion.feedrate_percentage);
                   SENDLINE_PGM("");
                   time_last_cyclic_tft_command = millis();
                 }
@@ -1933,12 +1933,12 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
                   HandleSpecialMenu();
                 } else if (((strcasestr_P(currentFileOrDirectory, PSTR(SM_DIR_UP_S)) != NULL) ||
                             (strcasestr_P(currentFileOrDirectory, PSTR(SM_DIR_UP_L)) != NULL)) &&
-                           isMediaInserted()) {
+                           isMediaMounted()) {
     #ifdef ANYCUBIC_TFT_DEBUG
                   SERIAL_ECHOLNPGM("TFT Serial Debug: Directory UP (cd ..)");
     #endif
                   currentFileList.upDir();
-                } else if (isMediaInserted() && (currentFileList.count() > 0)) {
+                } else if (isMediaMounted() && (currentFileList.count() > 0)) {
     #ifdef ANYCUBIC_TFT_DEBUG
                   SERIAL_ECHOLNPGM("TFT Serial Debug: Enter Directoy");
     #endif
@@ -1950,7 +1950,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
     #else
                   currentFileList.changeDir(currentTouchscreenSelection);
     #endif
-                } else if (currentTouchscreenSelection[0] == 0 && isMediaInserted()) {
+                } else if (currentTouchscreenSelection[0] == 0 && isMediaMounted()) {
                   card.mount();
                 }
                 if (SpecialMenu == false) {
@@ -1965,7 +1965,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
             case 27: // a27 servos angles  adjust
               if (!isPrintingFromMedia()) {
                 char value[30];
-                planner.buffer_line(current_position[X_AXIS], current_position[Y_AXIS], 20, current_position[E_AXIS],
+                planner.buffer_line(motion.position[X_AXIS], motion.position[Y_AXIS], 20, motion.position[E_AXIS],
                                     10, active_extruder);
                 stepper.synchronize();
                 SEND_PGM("A27V ");
@@ -2084,7 +2084,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
                 if (!isPrinting()) {
                   injectCommands(F("M501\nM420 S1"));
                   selectedmeshpoint.x = selectedmeshpoint.y = 99;
-                  SERIAL_ECHOLNF(F("Mesh changes abandoned, previous mesh restored."));
+                  SERIAL_ECHOLN(F("Mesh changes abandoned, previous mesh restored."));
                 }
               }
 
@@ -2093,7 +2093,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
                   setAxisPosition_mm(5.0, Z); // Lift nozzle before any further movements are made
                   injectCommands(F("M500"));
     #if ENABLED(ANYCUBIC_TFT_DEBUG)
-                  SERIAL_ECHOLNF(F("Mesh changes saved."));
+                  SERIAL_ECHOLN(F("Mesh changes saved."));
     #endif
                   selectedmeshpoint.x = selectedmeshpoint.y = 99;
                 }
@@ -2208,7 +2208,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
                   SENDLINE_PGM("");
                 }
                 if (CodeSeen('D')) {
-                  const_float_t newOffset = CodeValue() / 100;
+                  const float newOffset = CodeValue() / 100;
                   setZOffset_mm(newOffset);
                   injectCommands(F("M500"));
                 }
@@ -2598,7 +2598,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   #endif
   }
 
-  #if BOTH(ANYCUBIC_TFT_DEBUG, KNUTWURST_DGUS2_TFT)
+  #if ALL(ANYCUBIC_TFT_DEBUG, KNUTWURST_DGUS2_TFT)
   void AnycubicTouchscreenClass::Command(const char* const command) {
     SENDLINE(command);
     #if ENABLED(ANYCUBIC_TFT_DEBUG)

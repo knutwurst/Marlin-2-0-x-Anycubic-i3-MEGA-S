@@ -173,7 +173,7 @@
 // SPI for MAX Thermocouple
 //
 #ifndef TEMP_0_CS_PIN
-  #define TEMP_0_CS_PIN                       66  // Don't use 53 if using Display/SD card (SDSS) or 49 (SD_DETECT_PIN)
+  #define TEMP_0_CS_PIN                       66  // Don't use 53 if using Display/SD card (SD_SS_PIN) or 49 (SD_DETECT_PIN)
 #endif
 
 //
@@ -230,9 +230,9 @@
 #endif
 
 #ifndef FAN0_PIN
-  #if EITHER(FET_ORDER_EFB, FET_ORDER_EFF)          // Hotend, Fan, Bed or Hotend, Fan, Fan
+  #if ANY(FET_ORDER_EFB, FET_ORDER_EFF)          // Hotend, Fan, Bed or Hotend, Fan, Fan
     #define FAN0_PIN                 RAMPS_D9_PIN
-  #elif EITHER(FET_ORDER_EEF, FET_ORDER_SF)         // Hotend, Hotend, Fan or Spindle, Fan
+  #elif ANY(FET_ORDER_EEF, FET_ORDER_SF)         // Hotend, Hotend, Fan or Spindle, Fan
     #define FAN0_PIN                 RAMPS_D8_PIN
   #elif ENABLED(FET_ORDER_EEB)                     // Hotend, Hotend, Bed
     #define FAN0_PIN                            4  // IO pin. Buffer needed
@@ -244,7 +244,7 @@
 //
 // Misc. Functions
 //
-#define SDSS                                  53
+#define SD_SS_PIN                                  53
 #define LED_PIN                               13
 
 #ifndef FILWIDTH_PIN
@@ -440,7 +440,7 @@
     #define LCD_PINS_ENABLE                   51  // SID (MOSI)
     #define LCD_PINS_D4                       52  // SCK (CLK) clock
 
-  #elif BOTH(NEWPANEL, PANEL_ONE)
+  #elif ALL(NEWPANEL, PANEL_ONE)
 
     #define LCD_PINS_RS                       40
     #define LCD_PINS_ENABLE                   42
@@ -472,7 +472,7 @@
 
     #else
 
-      #if EITHER(MKS_12864OLED, MKS_12864OLED_SSD1306)
+      #if ANY(MKS_12864OLED, MKS_12864OLED_SSD1306)
         #define LCD_PINS_DC                   25  // Set as output on init
         #define LCD_PINS_RS                   27  // Pull low for 1s to init
         // DOGM SPI LCD Support
@@ -548,7 +548,7 @@
       #define BTN_EN1                         47
       #define BTN_EN2                         43
       #define BTN_ENC                         32
-      #define LCD_SDSS                      SDSS
+      #define LCD_SDSS                      SD_SS_PIN
       #define KILL_PIN                        41
 
     #elif ENABLED(LCD_I2C_VIKI)
@@ -557,7 +557,7 @@
       #define BTN_EN2                         42
       #define BTN_ENC                         -1
 
-      #define LCD_SDSS                      SDSS
+      #define LCD_SDSS                      SD_SS_PIN
       #define SD_DETECT_PIN                   49
 
     #elif ANY(VIKI2, miniVIKI)
@@ -589,11 +589,11 @@
       #define BTN_EN2                         37
       #define BTN_ENC                         31
 
-      #define LCD_SDSS                      SDSS
+      #define LCD_SDSS                      SD_SS_PIN
       #define SD_DETECT_PIN                   49
       #define KILL_PIN                        41
 
-    #elif EITHER(MKS_MINI_12864, FYSETC_MINI_12864)
+    #elif ANY(MKS_MINI_12864, FYSETC_MINI_12864)
 
       #define BEEPER_PIN                      37
       #define BTN_ENC                         35
@@ -635,7 +635,7 @@
 
         #define LCD_RESET_PIN                 23  // Must be high or open for LCD to operate normally.
 
-        #if EITHER(FYSETC_MINI_12864_1_2, FYSETC_MINI_12864_2_0)
+        #if ANY(FYSETC_MINI_12864_1_2, FYSETC_MINI_12864_2_0)
           #ifndef RGB_LED_R_PIN
             #define RGB_LED_R_PIN             25
           #endif

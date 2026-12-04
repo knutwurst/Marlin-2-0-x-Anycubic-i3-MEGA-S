@@ -66,7 +66,7 @@
 #define CONTROLLER_FAN_PIN                    TG_FAN1_PIN
 #define FIL_RUNOUT_PIN                        33
 #define BEEPER_PIN                            31
-#define SDSS                                  53
+#define SD_SS_PIN                                  53
 #define LED_PIN                               13
 #define SD_DETECT_PIN                         49
 // Remap MOSFET pins to common usages:
@@ -81,7 +81,7 @@
   #else
     // EEB
     #define RAMPS_D8_PIN       TG_HEATER_BED_PIN
-    #define FAN0_PIN                  TG_FAN0_PIN  // Override pin 4 in pins_RAMPS.h
+    #define FAN0_PIN                 TG_FAN0_PIN  // Override pin 4 in pins_RAMPS.h
   #endif
 #elif TEMP_SENSOR_BED
   // EFB (Anycubic Kossel default)
@@ -112,7 +112,7 @@
 #if 0 && HAS_SPI_LCD
 
   // LCD Display output pins
-  #if BOTH(NEWPANEL, PANEL_ONE)
+  #if ALL(NEWPANEL, PANEL_ONE)
     #undef LCD_PINS_D6
     #define LCD_PINS_D6                       57
   #endif

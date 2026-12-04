@@ -36,6 +36,7 @@
 #define DGUS_GCODE_LEN        32
 
 enum class DGUS_Addr : uint16_t {
+  END                     = 0,
   MESSAGE_Line1           = 0x1100, // 0x1100 - 0x111F
   MESSAGE_Line2           = 0x1120, // 0x1120 - 0x113F
   MESSAGE_Line3           = 0x1140, // 0x1140 - 0x115F
@@ -95,6 +96,8 @@ enum class DGUS_Addr : uint16_t {
   POWERLOSS_Resume        = 0x202D, // Popup / Data: DGUS_Data::Popup
   WAIT_Abort              = 0x202E, // Popup / Data: DGUS_Data::Popup
   WAIT_Continue           = 0x202F,
+  FILAMENT_SENSOR_Toggle  = 0x2030, // Data: DGUS_Data::FilamentSensor
+  FILAMENT_SENSOR_Save    = 0x2032,
 
   // WRITE-ONLY VARIABLES
 
@@ -107,10 +110,9 @@ enum class DGUS_Addr : uint16_t {
   SD_FileName4            = 0x30A5, // 0x30A5 - 0x30C4
   SD_ScrollIcons          = 0x30C5, // Bits: DGUS_Data::ScrollIcon
   SD_SelectedFileName     = 0x30C6, // 0x30C6 - 0x30E5
-  STATUS_PositionZ        = 0x30E6, // Type: Fixed point, 1 decimal (16 bits signed)
-  STATUS_Ellapsed         = 0x30E7, // 0x30E7 - 0x30F5
-  STATUS_Percent          = 0x30F6, // Type: Integer (16 bits unsigned)
-  STATUS_Icons            = 0x30F7, // Bits: DGUS_Data::StatusIcon
+  STATUS_PositionZ        = 0x30E6, // Type: Fixed point, 2 decimal (32 bits signed)
+  STATUS_Elapsed          = 0x30E8, // 0x30E8 - 0x30F6
+  STATUS_Percent          = 0x30F7, // Type: Integer (16 bits unsigned)
   ADJUST_Feedrate         = 0x30F8, // Type: Integer (16 bits signed)
   ADJUST_Flowrate_CUR     = 0x30F9, // Type: Integer (16 bits signed)
   #if HAS_MULTI_EXTRUDER
@@ -120,11 +122,11 @@ enum class DGUS_Addr : uint16_t {
   TEMP_Current_Bed        = 0x30FC, // Type: Integer (16 bits signed)
   TEMP_Target_Bed         = 0x30FD, // Type: Integer (16 bits signed)
   TEMP_Max_Bed            = 0x30FE, // Type: Integer (16 bits unsigned)
-  TEMP_Current_H0         = 0x30FF, // Type: Integer (16 bits signed)
+  TEMP_Current_H0         = 0x30FF, // Type: Fixed point, 1 decimal (16 bits signed)
   TEMP_Target_H0          = 0x3100, // Type: Integer (16 bits signed)
   TEMP_Max_H0             = 0x3101, // Type: Integer (16 bits unsigned)
   #if HAS_MULTI_HOTEND
-    TEMP_Current_H1       = 0x3102, // Type: Integer (16 bits signed)
+    TEMP_Current_H1       = 0x3102, // Type: Fixed point, 1 decimal (16 bits signed)
     TEMP_Target_H1        = 0x3103, // Type: Integer (16 bits signed)
     TEMP_Max_H1           = 0x3104, // Type: Integer (16 bits unsigned)
   #endif
@@ -156,6 +158,8 @@ enum class DGUS_Addr : uint16_t {
   INFOS_LongestPrint      = 0x318D, // 0x318D - 0x31A4
   INFOS_FilamentUsed      = 0x31A5, // 0x31A5 - 0x31BC
   WAIT_Icons              = 0x31BD, // Bits: DGUS_Data::WaitIcon
+  STATUS_Icons            = 0x31BE, // Bits: DGUS_Data::StatusIcon
+  FILAMENT_SENSOR_Icons   = 0x31BF, // Bits: DGUS_Data::FilamentSensorIcon
 
   // READ-WRITE VARIABLES
 
@@ -164,6 +168,8 @@ enum class DGUS_Addr : uint16_t {
   PID_Cycles              = 0x4021, // Type: Integer (16 bits unsigned)
   VOLUME_Level            = 0x4022, // Type: Integer (16 bits unsigned) / Data: volume as percent (0-100)
   BRIGHTNESS_Level        = 0x4023, // Type: Integer (16 bits unsigned) / Data: brightness as percent (0-100)
+  LANGUAGE                = 0x4024, // Type: Integer (16 bits unsigned) / Data: index of the screen files' language
+  FILAMENT_SENSOR_Jam     = 0x4025, // Type: Integer (16 bits unsigned) / Data: jam length in mm, 0 turns jam detection off
 
   // SPECIAL CASES
 
