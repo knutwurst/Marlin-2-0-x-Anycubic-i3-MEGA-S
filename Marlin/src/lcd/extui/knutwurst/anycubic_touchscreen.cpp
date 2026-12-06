@@ -27,20 +27,23 @@
 #include "../ui_api.h"
 
 #ifdef ANYCUBIC_TOUCHSCREEN
-  // #define ANYCUBIC_TFT_DEBUG
-  #define DEBUG_OUT ENABLED(ANYCUBIC_LCD_DEBUG)
-  #include "../../../core/debug_out.h"
 
-  #include "./anycubic_touchscreen.h"
+// #define ANYCUBIC_TFT_DEBUG
+#define DEBUG_OUT ENABLED(ANYCUBIC_LCD_DEBUG)
+#include "../../../core/debug_out.h"
 
-  // command sending macro's with debugging capability
-  #define SEND_PGM(x)        send_P(PSTR(x))
-  #define SENDLINE_PGM(x)    sendLine_P(PSTR(x))
-  #define SEND_PGM_VAL(x, y) (send_P(PSTR(x)), sendLine(i16tostr3rj(y)))
-  #define SEND(x)            send(x)
-  #define SENDLINE(x)        sendLine(x)
-  #define SENDLINE_DBG_PGM(x,y)       do{ sendLine_P(PSTR(x)); DEBUG_ECHOLNPGM(y); }while(0)
-  #define SENDLINE_DBG_PGM_VAL(x,y,z) do{ sendLine_P(PSTR(x)); DEBUG_ECHOLNPGM(y, z); }while(0)
+#include "./anycubic_touchscreen.h"
+
+// command sending macro's with debugging capability
+#define SEND_PGM(x)        send_P(PSTR(x))
+#define SENDLINE_PGM(x)    sendLine_P(PSTR(x))
+#define SEND_PGM_VAL(x, y) (send_P(PSTR(x)), sendLine(i16tostr3rj(y)))
+#define SEND(x)            send(x)
+#define SENDLINE(x)        sendLine(x)
+#define SENDLINE_DBG_PGM(x,y)       do{ sendLine_P(PSTR(x)); DEBUG_ECHOLNPGM(y); }while(0)
+#define SENDLINE_DBG_PGM_VAL(x,y,z) do{ sendLine_P(PSTR(x)); DEBUG_ECHOLNPGM(y, z); }while(0)
+
+AnycubicTouchscreenClass AnycubicTouchscreen;
 
 // Serial helpers
 static void sendNewLine() {
@@ -94,7 +97,7 @@ using namespace ExtUI;
 
 AnycubicTouchscreenClass::AnycubicTouchscreenClass() {}
 
-void AnycubicTouchscreenClass::Setup() {
+void AnycubicTouchscreenClass::onSetup() {
   #ifndef LCD_BAUDRATE
     #define LCD_BAUDRATE 115200
   #endif
@@ -629,7 +632,9 @@ void AnycubicTouchscreenClass::Setup() {
   }
 #endif // if ENABLED(KNUTWURST_MEGA_P_LASER)
 
-void AnycubicTouchscreenClass::KillTFT() { SENDLINE_DBG_PGM("J11", "TFT Serial Debug: Kill command... J11"); }
+void AnycubicTouchscreenClass::onKillTFT() {
+  SENDLINE_DBG_PGM("J11", "TFT Serial Debug: Kill command... J11");
+}
 
 void AnycubicTouchscreenClass::StartPrint() {
   SENDLINE_DBG_PGM("J04", "TFT Serial Debug: Starting SD Print... J04"); // J04 Starting Print
@@ -1372,7 +1377,7 @@ void AnycubicTouchscreenClass::RenderCurrentFolder(uint16_t selectedNumber) {
   }
 }
 
-void AnycubicTouchscreenClass::SDCardStateChange(bool isInserted) {
+void AnycubicTouchscreenClass::onSDCardStateChange(bool isInserted) {
   #if ALL(HAS_MEDIA, HAS_SD_DETECT)
   if (isInserted) {
     SENDLINE_DBG_PGM("J00", "TFT Serial Debug: SD card state changed... card inserted");
@@ -1382,7 +1387,7 @@ void AnycubicTouchscreenClass::SDCardStateChange(bool isInserted) {
   #endif
 }
 
-void AnycubicTouchscreenClass::SDCardError() {
+void AnycubicTouchscreenClass::onSDCardError() {
   DEBUG_ECHOLNPGM("TFT Serial Debug: SDCardError event triggered...");
   SENDLINE_DBG_PGM("J21", "TFT Serial Debug: SD Card Error ... J21");
 }
@@ -1400,7 +1405,7 @@ void AnycubicTouchscreenClass::CheckHeaterError() {
   }
 }
 
-void AnycubicTouchscreenClass::FilamentRunout() {
+void AnycubicTouchscreenClass::onFilamentRunout() {
   DEBUG_ECHOLNPGM("TFT Serial Debug: FilamentRunout triggered...");
   DoFilamentRunoutCheck();
 }
@@ -1429,8 +1434,8 @@ void AnycubicTouchscreenClass::DoFilamentRunoutCheck() {
   #endif // FILAMENT_RUNOUT_SENSOR
 }
 
-void AnycubicTouchscreenClass::UserConfirmRequired(const char* const msg) {
-  DEBUG_ECHOLNPGM("TFT Serial Debug: OnUserConfirmRequired triggered... ", msg);
+void AnycubicTouchscreenClass::onUserConfirmRequired(const char* const msg) {
+  DEBUG_ECHOLNPGM("TFT Serial Debug: UserConfirmRequired triggered... ", msg);
 
   #if HAS_MEDIA
   /**
@@ -2416,7 +2421,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   }
 #endif
 
-  void AnycubicTouchscreenClass::CommandScan() {
+  void AnycubicTouchscreenClass::onCommandScan() {
     static millis_t nextStopCheck = 0; // used to slow the stopped print check down to reasonable times
     const millis_t  ms            = millis();
     if (ELAPSED(ms, nextStopCheck)) {
@@ -2479,7 +2484,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
     }
   }
 
-  void AnycubicTouchscreenClass::OnPrintTimerStarted() {
+  void AnycubicTouchscreenClass::onPrintTimerStarted() {
   #if HAS_MEDIA
     if (mediaPrintingState == AMPRINTSTATE_PRINTING) {
       SENDLINE_DBG_PGM("J04",
@@ -2491,7 +2496,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   #endif
   }
 
-  void AnycubicTouchscreenClass::OnPrintTimerPaused() {
+  void AnycubicTouchscreenClass::onPrintTimerPaused() {
   #if HAS_MEDIA
     if (isPrintingFromMedia()) {
       mediaPrintingState = AMPRINTSTATE_PAUSED;
@@ -2500,7 +2505,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   #endif
   }
 
-  void AnycubicTouchscreenClass::OnPrintTimerStopped() {
+  void AnycubicTouchscreenClass::onPrintTimerStopped() {
   #if HAS_MEDIA
     if (mediaPrintingState == AMPRINTSTATE_PRINTING) {
       mediaPrintingState = AMPRINTSTATE_NOT_PRINTING;
@@ -2530,5 +2535,4 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   }
   #endif
 
-  AnycubicTouchscreenClass AnycubicTouchscreen;
 #endif // ifdef ANYCUBIC_TOUCHSCREEN
