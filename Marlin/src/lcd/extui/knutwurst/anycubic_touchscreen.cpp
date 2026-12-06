@@ -134,7 +134,7 @@ void AnycubicTouchscreenClass::Setup() {
   flowRateBuffer                 = SM_FLOW_DISP_L;
   live_Zoffset                   = 0.0;
 
-  #if ALL(SDSUPPORT, HAS_SD_DETECT)
+  #if ALL(HAS_MEDIA, HAS_SD_DETECT)
   SET_INPUT_PULLUP(SD_DETECT_PIN);
   #endif
 
@@ -662,7 +662,7 @@ void AnycubicTouchscreenClass::StartPrint() {
 }
 
 void AnycubicTouchscreenClass::PausePrint() {
-  #ifdef SDSUPPORT
+  #ifdef HAS_MEDIA
   if (isPrintingFromMedia() && mediaPrintingState != AMPRINTSTATE_STOP_REQUESTED &&
       mediaPauseState == AMPAUSESTATE_NOT_PAUSED) {
     mediaPrintingState = AMPRINTSTATE_PAUSE_REQUESTED;
@@ -679,7 +679,7 @@ void AnycubicTouchscreenClass::PausePrint() {
 }
 
 inline void AnycubicTouchscreenClass::StopPrint() {
-  #if ENABLED(SDSUPPORT)
+  #if HAS_MEDIA
   mediaPrintingState = AMPRINTSTATE_STOP_REQUESTED;
   mediaPauseState    = AMPAUSESTATE_NOT_PAUSED;
   SENDLINE_DBG_PGM("J16", "TFT Serial Debug: SD print stop called... J16");
@@ -692,7 +692,7 @@ inline void AnycubicTouchscreenClass::StopPrint() {
 }
 
 void AnycubicTouchscreenClass::ResumePrint() {
-  #if ENABLED(SDSUPPORT)
+  #if HAS_MEDIA
     #if ENABLED(FILAMENT_RUNOUT_SENSOR)
   if (READ(FIL_RUNOUT_PIN)) {
       #if ENABLED(ANYCUBIC_TFT_DEBUG)
@@ -1407,7 +1407,7 @@ void AnycubicTouchscreenClass::RenderCurrentFolder(uint16_t selectedNumber) {
 }
 
 void AnycubicTouchscreenClass::SDCardStateChange(bool isInserted) {
-  #if ALL(SDSUPPORT, HAS_SD_DETECT)
+  #if ALL(HAS_MEDIA, HAS_SD_DETECT)
   if (isInserted) {
     SENDLINE_DBG_PGM("J00", "TFT Serial Debug: SD card state changed... card inserted");
   } else {
@@ -1472,7 +1472,7 @@ void AnycubicTouchscreenClass::UserConfirmRequired(const char* const msg) {
   SERIAL_ECHOLNPGM("TFT Serial Debug: OnUserConfirmRequired triggered... ", msg);
   #endif
 
-  #if ENABLED(SDSUPPORT)
+  #if HAS_MEDIA
   /**
    * Need to handle the process of following states
    * "Nozzle Parked"
@@ -1584,19 +1584,19 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
               break;
 
             case 6: // A6 GET SD CARD PRINTING STATUS
-  #ifdef SDSUPPORT
-              if (isPrintingFromMedia()) {
-                SEND_PGM("A6V ");
-                if (isMediaMounted()) {
-                  SENDLINE(ui8tostr3rj(getProgress_percent()));
+              #ifdef HAS_MEDIA
+                if (isPrintingFromMedia()) {
+                  SEND_PGM("A6V ");
+                  if (isMediaMounted()) {
+                    SENDLINE(ui8tostr3rj(getProgress_percent()));
+                  } else {
+                    SENDLINE_DBG_PGM("J02", "TFT Serial Debug: No SD Card mounted to return "
+                                            "printing status... J02");
+                  }
                 } else {
-                  SENDLINE_DBG_PGM("J02", "TFT Serial Debug: No SD Card mounted to return "
-                                          "printing status... J02");
+                  SENDLINE_PGM("A6V ---");
                 }
-              } else {
-                SENDLINE_PGM("A6V ---");
-              }
-  #endif
+              #endif
               break;
 
             case 7: // A7 GET PRINTING TIME
@@ -1617,17 +1617,13 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
               break;
 
             case 8: // A8 GET SD LIST
-  #ifdef SDSUPPORT
-              RenderCurrentFileList();
-  #endif
+              #ifdef HAS_MEDIA
+                RenderCurrentFileList();
+              #endif
               break;
 
             case 9: // A9 pause sd print
-  #if ENABLED(SDSUPPORT)
-              if (isPrintingFromMedia()) {
-                PausePrint();
-              }
-  #endif
+              TERN_(HAS_MEDIA, if (isPrintingFromMedia()) PausePrint());
               #if ENABLED(KNUTWURST_MEGA_P_LASER)
                 if (laser_status == 1) {
                   WRITE(HEATER_0_PIN, 0);  // laser off while paused
@@ -1637,11 +1633,11 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
               break;
 
             case 10: // A10 resume sd print
-  #if ENABLED(SDSUPPORT)
-              if (isPrintingFromMediaPaused()) {
-                ResumePrint();
-              }
-  #endif
+              #if HAS_MEDIA
+                if (isPrintingFromMediaPaused()) {
+                  ResumePrint();
+                }
+              #endif
               #if ENABLED(KNUTWURST_MEGA_P_LASER)
                 if (laser_print_pause) {
                   laser_print_pause = 0;
@@ -1650,7 +1646,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
               break;
 
             case 11: // A11 stop sd print
-              TERN_(SDSUPPORT, StopPrint());
+              TERN_(HAS_MEDIA, StopPrint());
               #if ENABLED(KNUTWURST_MEGA_P_LASER)
                 laser_print_step = 0;
                 if (laser_status == 1) {
@@ -1667,7 +1663,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
               break;
 
             case 13: // A13 SELECTION FILE
-  #if ENABLED(SDSUPPORT)
+              #if HAS_MEDIA
               {
                 starpos = (strchr(TFTstrchr_pointer + 4, '*'));
                 if (TFTstrchr_pointer[4] == '/') {
@@ -1703,28 +1699,28 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
                 #endif
                 }
               }
-  #endif
+              #endif
               break;
 
             case 14: // A14 START PRINTING
-  #if ENABLED(SDSUPPORT)
-              if (!isPrinting()) {
-                #if ENABLED(KNUTWURST_MEGA_P_LASER)
-                  // Stop the positioning pointer before starting a print/engraving
-                  // so laser_indicate() can no longer issue M3 and corner moves.
-                  laser_on_off = 0;
+              #if HAS_MEDIA
+                if (!isPrinting()) {
+                  #if ENABLED(KNUTWURST_MEGA_P_LASER)
+                    // Stop the positioning pointer before starting a print/engraving
+                    // so laser_indicate() can no longer issue M3 and corner moves.
+                    laser_on_off = 0;
 
-                  if (file_type == 1) {
-                    // BMP selected on A13: kick off the engraving state machine.
-                    en_continue = 1;
-                  }
-                  else
-                #endif
-                  {
-                    StartPrint();
-                  }
-              }
-  #endif
+                    if (file_type == 1) {
+                      // BMP selected on A13: kick off the engraving state machine.
+                      en_continue = 1;
+                    }
+                    else
+                  #endif
+                    {
+                      StartPrint();
+                    }
+                }
+              #endif
               break;
 
             case 15: // A15 RESUMING FROM OUTAGE
@@ -1923,40 +1919,40 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
 
             case 26: // A26 refresh SD
               {
-  #ifdef SDSUPPORT
+              #ifdef HAS_MEDIA
                 FileList currentFileList;
 
                 if (currentTouchscreenSelection[0] == '<') {
-    #ifdef ANYCUBIC_TFT_DEBUG
-                  SERIAL_ECHOLNPGM("TFT Serial Debug: Enter Special Menu");
-    #endif
+                  #ifdef ANYCUBIC_TFT_DEBUG
+                    SERIAL_ECHOLNPGM("TFT Serial Debug: Enter Special Menu");
+                  #endif
                   HandleSpecialMenu();
                 } else if (((strcasestr_P(currentFileOrDirectory, PSTR(SM_DIR_UP_S)) != NULL) ||
                             (strcasestr_P(currentFileOrDirectory, PSTR(SM_DIR_UP_L)) != NULL)) &&
                            isMediaMounted()) {
-    #ifdef ANYCUBIC_TFT_DEBUG
-                  SERIAL_ECHOLNPGM("TFT Serial Debug: Directory UP (cd ..)");
-    #endif
+                  #ifdef ANYCUBIC_TFT_DEBUG
+                    SERIAL_ECHOLNPGM("TFT Serial Debug: Directory UP (cd ..)");
+                  #endif
                   currentFileList.upDir();
                 } else if (isMediaMounted() && (currentFileList.count() > 0)) {
-    #ifdef ANYCUBIC_TFT_DEBUG
-                  SERIAL_ECHOLNPGM("TFT Serial Debug: Enter Directoy");
-    #endif
-    #if ENABLED(KNUTWURST_DGUS2_TFT)
-                  strcpy(currentFileOrDirectory, currentTouchscreenSelection);
-                  int currentFileLen                         = strlen(currentFileOrDirectory);
-                  currentFileOrDirectory[currentFileLen - 4] = '\0';
-                  currentFileList.changeDir(currentFileOrDirectory);
-    #else
-                  currentFileList.changeDir(currentTouchscreenSelection);
-    #endif
+                  #ifdef ANYCUBIC_TFT_DEBUG
+                    SERIAL_ECHOLNPGM("TFT Serial Debug: Enter Directoy");
+                  #endif
+                  #if ENABLED(KNUTWURST_DGUS2_TFT)
+                    strcpy(currentFileOrDirectory, currentTouchscreenSelection);
+                    int currentFileLen                         = strlen(currentFileOrDirectory);
+                    currentFileOrDirectory[currentFileLen - 4] = '\0';
+                    currentFileList.changeDir(currentFileOrDirectory);
+                  #else
+                    currentFileList.changeDir(currentTouchscreenSelection);
+                  #endif
                 } else if (currentTouchscreenSelection[0] == 0 && isMediaMounted()) {
                   card.mount();
                 }
                 if (SpecialMenu == false) {
                   currentTouchscreenSelection[0] = 0;
                 }
-  #endif // ifdef SDSUPPORT
+              #endif // ifdef HAS_MEDIA
               }
               break;
 
@@ -2564,7 +2560,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   }
 
   void AnycubicTouchscreenClass::OnPrintTimerStarted() {
-  #if ENABLED(SDSUPPORT)
+  #if HAS_MEDIA
     if (mediaPrintingState == AMPRINTSTATE_PRINTING) {
       SENDLINE_DBG_PGM("J04",
                        "TFT Serial Debug: Starting SD Print... soft endstops disabled J04"); // J04 Starting Print
@@ -2576,7 +2572,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   }
 
   void AnycubicTouchscreenClass::OnPrintTimerPaused() {
-  #if ENABLED(SDSUPPORT)
+  #if HAS_MEDIA
     if (isPrintingFromMedia()) {
       mediaPrintingState = AMPRINTSTATE_PAUSED;
       mediaPauseState    = AMPAUSESTATE_PARKING;
@@ -2585,7 +2581,7 @@ void AnycubicTouchscreenClass::GetCommandFromTFT() {
   }
 
   void AnycubicTouchscreenClass::OnPrintTimerStopped() {
-  #if ENABLED(SDSUPPORT)
+  #if HAS_MEDIA
     if (mediaPrintingState == AMPRINTSTATE_PRINTING) {
       mediaPrintingState = AMPRINTSTATE_NOT_PRINTING;
       mediaPauseState    = AMPAUSESTATE_NOT_PAUSED;
