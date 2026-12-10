@@ -34,60 +34,30 @@
 #include <Arduino.h>    // for the ::tone() call
 
 namespace ExtUI {
-  void onStartup()        { AnycubicTouchscreen.Setup(); }
-  void onIdle()           { AnycubicTouchscreen.CommandScan(); }
-  void onPrinterKilled(FSTR_P const error, FSTR_P const component) { AnycubicTouchscreen.KillTFT(); }
-  void onMediaInserted()  { AnycubicTouchscreen.SDCardStateChange(true); }
-  void onMediaError()     { AnycubicTouchscreen.SDCardError(); }
-  void onMediaRemoved()   { AnycubicTouchscreen.SDCardStateChange(false); }
+  void onStartup()        { AnycubicTouchscreen.onSetup(); }
+  void onIdle()           { AnycubicTouchscreen.onCommandScan(); }
+  void onPrinterKilled(FSTR_P const error, FSTR_P const component) { AnycubicTouchscreen.onKillTFT(); }
+
+  void onMediaMounted()   { AnycubicTouchscreen.onSDCardStateChange(true); }
+  void onMediaError()     { AnycubicTouchscreen.onSDCardError(); }
+  void onMediaRemoved()   { AnycubicTouchscreen.onSDCardStateChange(false); }
+
   void onPlayTone(const uint16_t frequency, const uint16_t duration) {
     TERN_(SPEAKER, ::tone(BEEPER_PIN, frequency, duration));
   }
-  void onPrintTimerStarted()  { AnycubicTouchscreen.OnPrintTimerStarted(); }
-  void onPrintTimerPaused()   { AnycubicTouchscreen.OnPrintTimerPaused(); }
-  void onPrintTimerStopped()  { AnycubicTouchscreen.OnPrintTimerStopped(); }
-  void onFilamentRunout(const extruder_t extruder)   { AnycubicTouchscreen.FilamentRunout(); }
-  void onUserConfirmRequired(const char * const msg) { AnycubicTouchscreen.UserConfirmRequired(msg); }
-  void onStatusChanged(const char * const msg) {}
+  void onPrintTimerStarted()  { AnycubicTouchscreen.onPrintTimerStarted(); }
+  void onPrintTimerPaused()   { AnycubicTouchscreen.onPrintTimerPaused(); }
+  void onPrintTimerStopped()  { AnycubicTouchscreen.onPrintTimerStopped(); }
 
-  void onHomingStart() {}
-  void onHomingDone() {}
-  void onPrintDone() {}
+  void onFilamentRunout(const extruder_t extruder)   { AnycubicTouchscreen.onFilamentRunout(); }
+  void onUserConfirmRequired(const char * const msg) { AnycubicTouchscreen.onUserConfirmRequired(msg); }
 
-  void onFactoryReset() {}
-
-  void onStoreSettings(char *buff) {
-    // Called when saving to EEPROM (i.e. M500). If the ExtUI needs
-    // permanent data to be stored, it can write up to eeprom_data_size bytes
-    // into buff.
-
-    // Example:
-    //  static_assert(sizeof(myDataStruct) <= eeprom_data_size);
-    //  memcpy(buff, &myDataStruct, sizeof(myDataStruct));
+  // For fancy LCDs include an icon ID, message, and translated button title
+  void onUserConfirmRequired(const int, const char * const cstr, FSTR_P const) {
+    onUserConfirmRequired(cstr);
   }
-
-  void onLoadSettings(const char *buff) {
-    // Called while loading settings from EEPROM. If the ExtUI
-    // needs to retrieve data, it should copy up to eeprom_data_size bytes
-    // from buff
-
-    // Example:
-    //  static_assert(sizeof(myDataStruct) <= eeprom_data_size);
-    //  memcpy(&myDataStruct, buff, sizeof(myDataStruct));
-  }
-
-  void onPostprocessSettings() {
-    // Called after loading or resetting stored settings
-  }
-
-  void onSettingsStored(bool success) {
-    // Called after the entire EEPROM has been written,
-    // whether successful or not.
-  }
-
-  void onSettingsLoaded(bool success) {
-    // Called after the entire EEPROM has been read,
-    // whether successful or not.
+  void onUserConfirmRequired(const int, FSTR_P const fstr, FSTR_P const) {
+    onUserConfirmRequired(fstr);
   }
 
   #if HAS_MESH
@@ -99,7 +69,7 @@ namespace ExtUI {
       #endif
     }
 
-    void onMeshUpdate(const int8_t xpos, const int8_t ypos, const_float_t zval) {
+    void onMeshUpdate(const int8_t xpos, const int8_t ypos, const float zval) {
       // Called when any mesh points are updated
     }
 
@@ -107,21 +77,6 @@ namespace ExtUI {
       // Called when any mesh points are updated
     }
   #endif
-
-  #if ENABLED(POWER_LOSS_RECOVERY)
-    void onPowerLossResume() {
-      // Called on resume from power-loss
-    }
-  #endif
-
-  #if HAS_PID_HEATING
-    void onPidTuning(const result_t rst) {
-      // Called for temperature PID tuning result
-    }
-  #endif
-
-  void onSteppersDisabled() {}
-  void onSteppersEnabled()  {}
 }
 
 #endif // ANYCUBIC_TOUCHSCREEN

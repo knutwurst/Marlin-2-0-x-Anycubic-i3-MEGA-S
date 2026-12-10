@@ -29,11 +29,12 @@
  * @copyright GPL/BSD
  */
 
+#include "../inc/MarlinConfigPre.h"
+
 #include "../inc/MarlinConfig.h"
 
 #if HAS_WIRED_LCD
   #include "marlinui.h"
-  #include "../MarlinCore.h"
 #endif
 
 #include "utf8.h"

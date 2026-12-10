@@ -125,7 +125,8 @@
     #define Z_STOP_PIN                          43  // AUX (2)
   #endif
   #ifndef Z2_STOP_PIN
-     #define Z2_STOP_PIN                      18  // Z-
+    #define X_MAX_PIN                         18  // If X_MAX_PIN != Z2_STOP_PIN homing sensor trigger state is "Inverted".
+    #define Z2_STOP_PIN                       18  // Z-
   #endif
 
   #ifndef Z_MIN_PROBE_PIN

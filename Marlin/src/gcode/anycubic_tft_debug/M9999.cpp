@@ -22,7 +22,7 @@
 // PATCH START: KNUTWURST
 #include "../../inc/MarlinConfig.h"
 
-#if BOTH(ANYCUBIC_TFT_DEBUG, KNUTWURST_DGUS2_TFT)
+#if ALL(ANYCUBIC_TFT_DEBUG, KNUTWURST_DGUS2_TFT)
 
 #include "../../lcd/extui/knutwurst/anycubic_touchscreen.h"
 #include "../gcode.h"

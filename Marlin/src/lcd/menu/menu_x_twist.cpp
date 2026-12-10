@@ -41,7 +41,7 @@
   #include "../tft/touch.h"
 #endif
 
-void _goto_manual_move_z(const_float_t);
+void _goto_manual_move_z(const float);
 
 float measured_z, z_offset;
 
@@ -52,7 +52,7 @@ void xatc_wizard_done() {
   if (!ui.wait_for_move) {
     xatc.print_points();
     set_bed_leveling_enabled(menu_leveling_was_active);
-    SET_SOFT_ENDSTOP_LOOSE(false);
+    motion.set_soft_endstop_loose(false);
     ui.goto_screen(menu_advanced_settings);
   }
   if (ui.should_draw())
@@ -83,7 +83,7 @@ void xatc_wizard_update_z_offset() {
 //
 void xatc_wizard_set_offset_and_go_to_next_point() {
   // Set Z-offset at probed point
-  xatc.z_offset[manual_probe_index++] = probe.offset.z + current_position.z - measured_z;
+  xatc.z_offset[manual_probe_index++] = probe.offset.z + motion.position.z - measured_z;
   // Go to next point
   ui.goto_screen(xatc_wizard_goto_next_point);
 }
@@ -93,16 +93,16 @@ void xatc_wizard_set_offset_and_go_to_next_point() {
 //
 void xatc_wizard_menu() {
   START_MENU();
-  float calculated_z_offset = probe.offset.z + current_position.z - measured_z;
+  float calculated_z_offset = probe.offset.z + motion.position.z - measured_z;
 
   if (LCD_HEIGHT >= 4)
     STATIC_ITEM(MSG_MOVE_NOZZLE_TO_BED, SS_CENTER|SS_INVERT);
 
-  STATIC_ITEM_F(F("Z="), SS_CENTER, ftostr42_52(current_position.z));
-  STATIC_ITEM(MSG_ZPROBE_ZOFFSET, SS_LEFT, ftostr42_52(calculated_z_offset));
+  STATIC_ITEM_F(F("Z="), SS_CENTER, ftostr42_52(motion.position.z));
+  STATIC_ITEM_N(Z_AXIS, MSG_ZPROBE_OFFSET_N, SS_LEFT, ftostr42_52(calculated_z_offset));
 
-  SUBMENU(MSG_MOVE_1MM,  []{ _goto_manual_move_z( 1);    });
-  SUBMENU(MSG_MOVE_01MM, []{ _goto_manual_move_z( 0.1f); });
+  SUBMENU_S(F("1.0"), MSG_MOVE_N_MM, []{ _goto_manual_move_z( 1.0f); });
+  SUBMENU_S(F("0.1"), MSG_MOVE_N_MM, []{ _goto_manual_move_z( 0.1f); });
 
   if ((FINE_MANUAL_MOVE) > 0.0f && (FINE_MANUAL_MOVE) < 0.1f)
     SUBMENU_f(F(STRINGIFY(FINE_MANUAL_MOVE)), MSG_MOVE_N_MM, []{ _goto_manual_move_z(float(FINE_MANUAL_MOVE)); });
@@ -117,9 +117,9 @@ void xatc_wizard_menu() {
 //
 void xatc_wizard_moving() {
   if (ui.should_draw()) {
-    char msg[10];
-    sprintf_P(msg, PSTR("%i / %u"), manual_probe_index + 1, XATC_MAX_POINTS);
-    MenuEditItemBase::draw_edit_screen(GET_TEXT_F(MSG_LEVEL_BED_NEXT_POINT), msg);
+    MString<9> msg;
+    msg.setf(F(" %i / %u"), manual_probe_index + 1, XATC_MAX_POINTS);
+    MenuItem_static::draw(LCD_HEIGHT / 2, GET_TEXT_F(MSG_LEVEL_BED_NEXT_POINT), SS_CENTER, msg);
   }
   ui.refresh(LCDVIEW_CALL_NO_REDRAW);
   if (!ui.wait_for_move) ui.goto_screen(xatc_wizard_menu);
@@ -139,14 +139,14 @@ void xatc_wizard_goto_next_point() {
       ui.goto_screen(xatc_wizard_moving);
 
       // Deploy certain probes before starting probing
-      TERN_(BLTOUCH, do_z_clearance(Z_CLEARANCE_DEPLOY_PROBE));
+      TERN_(BLTOUCH, motion.do_z_clearance(Z_CLEARANCE_DEPLOY_PROBE));
 
       xatc.set_enabled(false);
       measured_z = probe.probe_at_point(x, XATC_Y_POSITION, PROBE_PT_STOW);
       xatc.set_enabled(true);
-      current_position += probe.offset_xy;
-      current_position.z = (XATC_START_Z) - probe.offset.z + measured_z;
-      line_to_current_position(XY_PROBE_FEEDRATE_MM_S);
+      motion.position += probe.offset_xy;
+      motion.position.z = (XATC_START_Z) - probe.offset.z + measured_z;
+      motion.goto_current_position(XY_PROBE_FEEDRATE_MM_S);
       ui.wait_for_move = false;
     }
     else
@@ -159,7 +159,7 @@ void xatc_wizard_goto_next_point() {
     z_offset /= XATC_MAX_POINTS;
 
     // Subtract the average from the values found with this wizard.
-    // This way they are indipendent from the z-offset
+    // This way they are independent from the z-offset
     for (uint8_t i = 0; i < XATC_MAX_POINTS; ++i) xatc.z_offset[i] -= z_offset;
 
     ui.goto_screen(xatc_wizard_update_z_offset);
@@ -183,7 +183,7 @@ void xatc_wizard_homing_done() {
   if (ui.use_click()) {
     xatc.reset();
 
-    SET_SOFT_ENDSTOP_LOOSE(true); // Disable soft endstops for free Z movement
+    motion.set_soft_endstop_loose(true); // Disable soft endstops for free Z movement
 
     ui.goto_screen(xatc_wizard_goto_next_point);
   }
@@ -194,7 +194,7 @@ void xatc_wizard_homing_done() {
 //
 void xatc_wizard_homing() {
   _lcd_draw_homing();
-  if (all_axes_homed())
+  if (motion.all_axes_homed())
     ui.goto_screen(xatc_wizard_homing_done);
 }
 
@@ -210,7 +210,7 @@ void xatc_wizard_continue() {
 
   // Home all axes
   ui.defer_status_screen();
-  set_all_unhomed();
+  motion.set_all_unhomed();
   ui.goto_screen(xatc_wizard_homing);
   queue.inject_P(G28_STR);
 }

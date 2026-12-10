@@ -47,7 +47,6 @@
 #endif
 
 #include "../lcdprint.h"
-#include "../utf8.h"
 #include "../../libs/numtostr.h"
 #include "../marlinui.h"
 
@@ -128,14 +127,52 @@ bool MarlinUI::detected() { return true; }
         #else
           const u8g_pgm_uint8_t * const bmp = (u8g_pgm_uint8_t*)pgm_read_ptr(&custom_bootscreen_animation[frame]);
         #endif
+      #elif ANY(COMPACT_CUSTOM_BOOTSCREEN, COMPACT_CUSTOM_BOOTSCREEN_EXT)
+        #define BMPSIZE (CUSTOM_BOOTSCREEN_BMP_BYTEWIDTH * CUSTOM_BOOTSCREEN_BMPHEIGHT)
+        uint8_t bmp[BMPSIZE];
+        uint8_t *bmp_rle = (uint8_t*)custom_start_bmp_rle;
       #else
         const u8g_pgm_uint8_t * const bmp = custom_start_bmp;
       #endif
 
+      #if ANY(COMPACT_CUSTOM_BOOTSCREEN, COMPACT_CUSTOM_BOOTSCREEN_EXT)
+
+        uint8_t *dst = (uint8_t*)bmp;
+
+        auto rle_nybble = [&](const uint16_t i) -> uint8_t {
+          const uint8_t b = pgm_read_byte(&bmp_rle[i / 2]);
+          return (i & 1 ? b & 0xF : b >> 4);
+        };
+
+        uint8_t workbyte = 0, bitstate = rle_nybble(0) << 7;
+        uint16_t inindex = 1, outindex = 0;
+        while (outindex < BMPSIZE * 8) {
+          int16_t c = rle_nybble(inindex++);
+          if (c == 15) {
+            const uint8_t d = rle_nybble(inindex++), e = rle_nybble(inindex++);
+            #if ENABLED(COMPACT_CUSTOM_BOOTSCREEN_EXT)
+              if (d == 15)
+                c = 256 + 16 * e + rle_nybble(inindex++) - 1;
+              else
+            #endif
+                c = 16 * d + e + 15; // From 16 to 270
+          }
+          while (c-- >= 0) {
+            const uint8_t bitind = outindex & 7,
+                          bitval = bitstate >> bitind;
+            workbyte |= bitval;
+            if (bitind == 7) { *dst++ = workbyte; workbyte = 0; }
+            outindex++;
+          }
+          bitstate ^= 0x80;
+        }
+
+      #endif // COMPACT_CUSTOM_BOOTSCREEN || COMPACT_CUSTOM_BOOTSCREEN_EXT
+
+      u8g.TERN(COMPACT_CUSTOM_BOOTSCREEN, drawBitmap, drawBitmapP)
+        (left, top, CUSTOM_BOOTSCREEN_BMP_BYTEWIDTH, CUSTOM_BOOTSCREEN_BMPHEIGHT, bmp);
+
       UNUSED(frame);
-
-      u8g.drawBitmapP(left, top, CUSTOM_BOOTSCREEN_BMP_BYTEWIDTH, CUSTOM_BOOTSCREEN_BMPHEIGHT, bmp);
-
       #if ENABLED(CUSTOM_BOOTSCREEN_INVERTED)
         if (frame == 0) {
           u8g.setColorIndex(1);
@@ -160,7 +197,7 @@ bool MarlinUI::detected() { return true; }
       #endif
         {
           #if ENABLED(CUSTOM_BOOTSCREEN_ANIMATED_FRAME_TIME)
-            const uint8_t fr = _MIN(f, COUNT(custom_bootscreen_animation) - 1);
+            const uint8_t fr = ALIM(f, custom_bootscreen_animation);
             const millis_t frame_time = pgm_read_word(&custom_bootscreen_animation[fr].duration);
           #endif
           u8g.firstPage();
@@ -191,20 +228,20 @@ bool MarlinUI::detected() { return true; }
                          text_max_width = _MAX(text_width_1, text_width_2),
                          text_total_height = (MENU_FONT_HEIGHT) * 2,
                          width = LCD_PIXEL_WIDTH, height = LCD_PIXEL_HEIGHT,
-                         rspace = width - (START_BMPWIDTH);
+                         rspace = width - u8g_uint_t(START_BMPWIDTH);
 
     u8g_int_t offx, offy, txt_base, txt_offx_1, txt_offx_2;
 
     // Can the text fit to the right of the bitmap?
     if (text_max_width < rspace) {
-      constexpr int8_t inter = (width - text_max_width - (START_BMPWIDTH)) / 3; // Evenly distribute horizontal space
+      constexpr uint8_t inter = (width - text_max_width - uint8_t(START_BMPWIDTH)) / 3;  // Evenly distribute horizontal space
       offx = inter;                             // First the boot logo...
       offy = (height - (START_BMPHEIGHT)) / 2;  // ...V-aligned in the full height
       txt_offx_1 = txt_offx_2 = inter + (START_BMPWIDTH) + inter; // Text right of the bitmap
       txt_base = (height + MENU_FONT_ASCENT + text_total_height - (MENU_FONT_HEIGHT)) / 2; // Text vertical center
     }
     else {
-      constexpr int8_t inter = (height - text_total_height - (START_BMPHEIGHT)) / 3; // Evenly distribute vertical space
+      constexpr uint8_t inter = (height - text_total_height - uint8_t(START_BMPHEIGHT)) / 3; // Evenly distribute vertical space
       offx = rspace / 2;                        // Center the boot logo in the whole space
       offy = inter;                             // V-align boot logo proportionally
       txt_offx_1 = (width - text_width_1) / 2;  // Text 1 centered
@@ -268,15 +305,31 @@ void MarlinUI::init_lcd() {
     did_init_u8g = true;
   }
 
+  #if PIN_EXISTS(LCD_PWR)
+    OUT_WRITE(LCD_PWR_PIN, LOW);
+  #endif
+
   #if PIN_EXISTS(LCD_BACKLIGHT)
     OUT_WRITE(LCD_BACKLIGHT_PIN, DISABLED(DELAYED_BACKLIGHT_INIT)); // Illuminate after reset or right away
   #endif
 
   #if ANY(MKS_12864OLED, MKS_12864OLED_SSD1306, FYSETC_242_OLED_12864, ZONESTAR_12864OLED, K3D_242_OLED_CONTROLLER)
-    SET_OUTPUT(LCD_PINS_DC);
+
+    #if defined(LCD_PINS_DC) && LCD_PINS_DC >= 0
+      #if IS_I2C_LCD
+        I2C_TypeDef *i2cInstance1 = (I2C_TypeDef *)pinmap_peripheral(digitalPinToPinName(DOGLCD_SDA_PIN), PinMap_I2C_SDA);
+        I2C_TypeDef *i2cInstance2 = (I2C_TypeDef *)pinmap_peripheral(digitalPinToPinName(DOGLCD_SCL_PIN), PinMap_I2C_SCL);
+        const bool isSoftI2C = !(i2cInstance1 && (i2cInstance1 == i2cInstance2)); // Using software I2C driver for LCD
+      #else
+        constexpr bool isSoftI2C = false;
+      #endif
+      if (!isSoftI2C) SET_OUTPUT(LCD_PINS_DC);  // For these LCDs, set as output if not using software I2C driver
+    #endif
+
     #ifndef LCD_RESET_PIN
       #define LCD_RESET_PIN LCD_PINS_RS
     #endif
+
   #endif
 
   #if PIN_EXISTS(LCD_RESET)
@@ -340,10 +393,30 @@ void MarlinUI::draw_kill_screen() {
   } while (u8g.nextPage());
 }
 
-void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
+// Erase the LCD contents by drawing an empty box.
+void MarlinUI::clear_lcd() {
+  u8g.setColorIndex(0);
+  u8g.firstPage();
+  do {
+    u8g.drawBox(0, 0, u8g.getWidth(), u8g.getHeight());
+  } while (u8g.nextPage());
+  u8g.setColorIndex(1);
+}
+
+// U8G displays are drawn over multiple loops so must do their own clearing.
+void MarlinUI::clear_for_drawing() {
+  // Automatically cleared by Picture Loop
+}
 
 #if HAS_DISPLAY_SLEEP
-  void MarlinUI::sleep_display(const bool sleep)  { sleep ? u8g.sleepOn() : u8g.sleepOff(); }
+  static bool asleep = false;
+  bool MarlinUI::display_is_asleep() { return asleep; }
+  void MarlinUI::sleep_display(const bool sleep/*=true*/) {
+    if (asleep != sleep) {
+      sleep ? u8g.sleepOn() : u8g.sleepOff();
+      asleep = sleep;
+    }
+  }
 #endif
 
 #if HAS_LCD_BRIGHTNESS
@@ -385,18 +458,21 @@ void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
   // Mark a menu item and set font color if selected.
   // Return 'false' if the item is not on screen.
   static bool mark_as_selected(const uint8_t row, const bool sel) {
-    row_y1 = row * (MENU_FONT_HEIGHT) + 1;
-    row_y2 = row_y1 + MENU_FONT_HEIGHT - 1;
+    // Menu page has 2px top margin
+    row_y1 = 2 + row * (MENU_LINE_HEIGHT);
+    row_y2 = row_y1 + MENU_FONT_HEIGHT;
 
-    if (!PAGE_CONTAINS(row_y1 + 1, row_y2 + 2)) return false;
+    // Nothing at all to draw?
+    if (!PAGE_CONTAINS(row_y1, row_y2)) return false;
 
+    // Selected or not, draw background and set foreground color
     if (sel) {
       #if ENABLED(MENU_HOLLOW_FRAME)
-        u8g.drawHLine(0, row_y1 + 1, LCD_PIXEL_WIDTH);
-        u8g.drawHLine(0, row_y2 + 2, LCD_PIXEL_WIDTH);
+        u8g.drawHLine(0, row_y1, LCD_PIXEL_WIDTH); // solid line top
+        u8g.drawHLine(0, row_y2, LCD_PIXEL_WIDTH); // solid line bottom
       #else
-        u8g.setColorIndex(1); // solid outline
-        u8g.drawBox(0, row_y1 + 2, LCD_PIXEL_WIDTH, MENU_FONT_HEIGHT - 1);
+        u8g.setColorIndex(1); // solid fill
+        u8g.drawBox(0, row_y1 + 1, LCD_PIXEL_WIDTH, MENU_FONT_HEIGHT - 1);
         u8g.setColorIndex(0); // inverted text
       #endif
     }
@@ -404,55 +480,88 @@ void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
       else u8g.setColorIndex(1); // solid text
     #endif
 
-    if (!PAGE_CONTAINS(row_y1, row_y2)) return false;
+    // Will text not fit? Return false.
+    if (!PAGE_CONTAINS(row_y1 - 1, row_y2 - MENU_FONT_DESCENT)) return false;
 
-    lcd_moveto(0, row_y2);
+    // Place the cursor at X = 0, Y = row, return true
+    lcd_moveto(0, row_y2 - MENU_FONT_DESCENT);
     return true;
   }
 
   // Draw a static line of text in the same idiom as a menu item
-  void MenuItem_static::draw(const uint8_t row, FSTR_P const ftpl, const uint8_t style/*=SS_DEFAULT*/, const char * const vstr/*=nullptr*/) {
+  void MenuItem_static::draw(const uint8_t row, FSTR_P const ftpl, const uint8_t style/*=SS_DEFAULT*/, const char *vstr/*=nullptr*/) {
+    if (!mark_as_selected(row, style & SS_INVERT)) return;
 
-    if (mark_as_selected(row, style & SS_INVERT)) {
-      pixel_len_t n = LCD_PIXEL_WIDTH; // pixel width of string allowed
+    pixel_len_t n = LCD_PIXEL_WIDTH; // pixel width of string allowed
+    const bool center = bool(style & SS_CENTER), full = bool(style & SS_FULL);
 
-      const int plen = ftpl ? calculateWidth(ftpl) : 0,
-                vlen = vstr ? utf8_strlen(vstr) : 0;
-      if (style & SS_CENTER) {
-        int pad = (LCD_PIXEL_WIDTH - plen - vlen * MENU_FONT_WIDTH) / MENU_FONT_WIDTH / 2;
-        while (--pad >= 0) n -= lcd_put_u8str(F(" "));
-      }
+    char estr[calculateWidth(ftpl) + 3] = "\0";
+    pixel_len_t lwide = ftpl ? (MENU_FONT_WIDTH) * expand_u8str(estr, ftpl, itemIndex, itemStringC, itemStringF, (LCD_PIXEL_WIDTH) / (MENU_FONT_WIDTH)) : 0;
 
-      if (plen) n = lcd_put_u8str(ftpl, itemIndex, itemStringC, itemStringF, n / (MENU_FONT_WIDTH)) * (MENU_FONT_WIDTH);
-      if (vlen) n -= lcd_put_u8str_max(vstr, n);
-      while (n > MENU_FONT_WIDTH) n -= lcd_put_u8str(F(" "));
+    // Value length, if any
+    int8_t vlen = vstr ? utf8_strlen(vstr) : 0;
+
+    bool mv_colon = false;
+    if (vlen && !center) {
+      // Move the leading colon from the value to the label below
+      mv_colon = (*vstr == ':');
+      // Shorter value, wider label
+      if (mv_colon) { vstr++; vlen--; lwide += MENU_FONT_WIDTH; }
+      // Remove leading spaces from the value and shorten
+      while (*vstr == ' ') { vstr++; vlen--; }
     }
+
+    // Padding for center or full justification
+    int8_t pad = (center || full) ? ((LCD_PIXEL_WIDTH) - lwide - vlen * (MENU_FONT_WIDTH)) / (MENU_FONT_WIDTH) : 0;
+
+    // SS_CENTER: Pad with half of the unused space first
+    if (center) for (int8_t lpad = pad / 2; lpad > 0; --lpad) n -= lcd_put_u8str(F(" "));
+
+    // Draw as much of the label as fits (without the relocated colon, drawn below)
+    if (lwide) lcd_put_u8str_max(estr, n);
+
+    // Value string?
+    if (vlen) {
+      // SS_FULL: Pad with enough space to justify the value
+      if (full && !center && n > MENU_FONT_WIDTH) {
+        // Draw the leading colon moved from the value to the label
+        if (mv_colon) n -= lcd_put_u8str(F(":"));
+        // Pad in-between
+        for (; pad > 0; --pad) n -= lcd_put_u8str(F(" "));
+      }
+      // Draw the value string
+      n -= lcd_put_u8str_max(vstr, n);
+    }
+    // Always fill out the rest with spaces
+    while (n > MENU_FONT_WIDTH) n -= lcd_put_u8str(F(" "));
   }
 
   // Draw a generic menu item
   void MenuItemBase::_draw(const bool sel, const uint8_t row, FSTR_P const ftpl, const char, const char post_char) {
-    if (mark_as_selected(row, sel)) {
-      pixel_len_t n = lcd_put_u8str(ftpl, itemIndex, itemStringC, itemStringF, LCD_WIDTH - 1) * (MENU_FONT_WIDTH);
-      while (n > MENU_FONT_WIDTH) n -= lcd_put_u8str(F(" "));
-      lcd_put_lchar(LCD_PIXEL_WIDTH - (MENU_FONT_WIDTH), row_y2, post_char);
-      lcd_put_u8str(F(" "));
-    }
+    if (!mark_as_selected(row, sel)) return;
+
+    uint8_t n = LCD_WIDTH - 1;
+    n -= lcd_put_u8str(ftpl, itemIndex, itemStringC, itemStringF, n);
+    for (; n; --n) lcd_put_u8str(F(" "));
+    lcd_put_lchar(LCD_PIXEL_WIDTH - (MENU_FONT_WIDTH), row_y2 - MENU_FONT_DESCENT, post_char);
+    lcd_put_u8str(F(" "));
   }
 
   // Draw a menu item with an editable value
   void MenuEditItemBase::draw(const bool sel, const uint8_t row, FSTR_P const ftpl, const char * const inStr, const bool pgm) {
-    if (mark_as_selected(row, sel)) {
-      const uint8_t vallen = (pgm ? utf8_strlen_P(inStr) : utf8_strlen(inStr)),
-                    pixelwidth = (pgm ? uxg_GetUtf8StrPixelWidthP(u8g.getU8g(), inStr) : uxg_GetUtf8StrPixelWidth(u8g.getU8g(), inStr));
-      const u8g_uint_t prop = USE_WIDE_GLYPH ? 2 : 1;
+    if (!mark_as_selected(row, sel)) return;
 
-      pixel_len_t n = lcd_put_u8str(ftpl, itemIndex, itemStringC, itemStringF, LCD_WIDTH - 2 - vallen * prop) * (MENU_FONT_WIDTH);
-      if (vallen) {
-        lcd_put_u8str(F(":"));
-        while (n > MENU_FONT_WIDTH) n -= lcd_put_u8str(F(" "));
-        lcd_moveto(LCD_PIXEL_WIDTH - _MAX((MENU_FONT_WIDTH) * vallen, pixelwidth + 2), row_y2);
-        if (pgm) lcd_put_u8str_P(inStr); else lcd_put_u8str(inStr);
-      }
+    const uint8_t vallen = (pgm ? utf8_strlen_P(inStr) : utf8_strlen(inStr)),
+                  pixelwidth = (pgm ? uxg_GetUtf8StrPixelWidthP(u8g.getU8g(), inStr) : uxg_GetUtf8StrPixelWidth(u8g.getU8g(), inStr));
+    const u8g_uint_t prop = USE_WIDE_GLYPH ? 2 : 1;
+
+    uint8_t n = LCD_WIDTH - 2 - vallen * prop;
+    n -= lcd_put_u8str(ftpl, itemIndex, itemStringC, itemStringF, n);
+    if (vallen) {
+      lcd_put_u8str(F(":"));
+      for (; n; --n) lcd_put_u8str(F(" "));
+      lcd_moveto(LCD_PIXEL_WIDTH - _MAX((MENU_FONT_WIDTH) * vallen, pixelwidth + 2), row_y2 - MENU_FONT_DESCENT);
+      if (pgm) lcd_put_u8str_P(inStr); else lcd_put_u8str(inStr);
     }
   }
 
@@ -461,50 +570,68 @@ void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
 
     const u8g_uint_t prop = USE_WIDE_GLYPH ? 2 : 1;
     const u8g_uint_t labellen = utf8_strlen(ftpl), vallen = utf8_strlen(value);
-    bool extra_row = labellen * prop > LCD_WIDTH - 2 - vallen * prop;
 
     #if ENABLED(USE_BIG_EDIT_FONT)
-      // Use the menu font if the label won't fit on a single line
+
+      // Draw the label and value on centered lines, using the menu font only
+      // when the label is too wide for the edit font.
       constexpr u8g_uint_t lcd_edit_width = (LCD_PIXEL_WIDTH) / (EDIT_FONT_WIDTH);
-      u8g_uint_t lcd_chr_fit, one_chr_width;
-      if (labellen * prop <= lcd_edit_width - 1) {
-        if (labellen * prop + vallen * prop + 1 > lcd_edit_width) extra_row = true;
-        lcd_chr_fit = lcd_edit_width + 1;
-        one_chr_width = EDIT_FONT_WIDTH;
+      const bool label_is_big = labellen * prop <= lcd_edit_width;
+      const u8g_uint_t label_font_width = label_is_big ? EDIT_FONT_WIDTH : MENU_FONT_WIDTH,
+                       label_ascent = label_is_big ? EDIT_FONT_ASCENT : MENU_FONT_ASCENT,
+                       label_descent = label_is_big ? EDIT_FONT_DESCENT : MENU_FONT_DESCENT,
+                       label_baseline = LCD_PIXEL_HEIGHT / 2 - 1,
+                       value_baseline = label_baseline + EDIT_FONT_ASCENT + 2;
+      const pixel_len_t label_width = labellen * prop * label_font_width,
+                        value_width = vallen * prop * EDIT_FONT_WIDTH;
+      const u8g_uint_t label_x = label_width < LCD_PIXEL_WIDTH ? (LCD_PIXEL_WIDTH - label_width) / 2 : 0,
+                       value_x = value_width < LCD_PIXEL_WIDTH ? (LCD_PIXEL_WIDTH - value_width) / 2 : 0;
+
+      if (label_is_big)
         ui.set_font(FONT_EDIT);
-      }
-      else {
-        lcd_chr_fit = LCD_WIDTH;
-        one_chr_width = MENU_FONT_WIDTH;
+      else
         ui.set_font(FONT_MENU);
+
+      if (PAGE_CONTAINS(label_baseline - (label_ascent - 1), label_baseline + label_descent))
+        lcd_put_u8str(label_x, label_baseline, ftpl, itemIndex, itemStringC, itemStringF);
+
+      if (value) {
+        ui.set_font(FONT_EDIT);
+        if (PAGE_CONTAINS(value_baseline - (EDIT_FONT_ASCENT - 1), value_baseline))
+          lcd_put_u8str(value_x, value_baseline, value);
       }
-    #else
+
+      ui.set_font(FONT_MENU);
+
+    #else // !USE_BIG_EDIT_FONT
+
+      const bool extra_row = labellen * prop > LCD_WIDTH - 2 - vallen * prop;
       constexpr u8g_uint_t lcd_chr_fit = LCD_WIDTH,
                            one_chr_width = MENU_FONT_WIDTH;
-    #endif
 
-    // Center the label and value lines on the middle line
-    u8g_uint_t baseline = extra_row ? (LCD_PIXEL_HEIGHT) / 2 - 1
-                                    : (LCD_PIXEL_HEIGHT + EDIT_FONT_ASCENT) / 2;
+      // Center the label and value lines on the middle line
+      u8g_uint_t baseline = extra_row ? (LCD_PIXEL_HEIGHT) / 2 - 1
+                                      : (LCD_PIXEL_HEIGHT + EDIT_FONT_ASCENT) / 2;
 
-    // Assume the label is alpha-numeric (with a descender)
-    bool onpage = PAGE_CONTAINS(baseline - (EDIT_FONT_ASCENT - 1), baseline + EDIT_FONT_DESCENT);
-    if (onpage) lcd_put_u8str(0, baseline, ftpl, itemIndex, itemStringC, itemStringF);
+      // Assume the label is alpha-numeric (with a descender)
+      bool onpage = PAGE_CONTAINS(baseline - (EDIT_FONT_ASCENT - 1), baseline + EDIT_FONT_DESCENT);
+      if (onpage) lcd_put_u8str(0, baseline, ftpl, itemIndex, itemStringC, itemStringF);
 
-    // If a value is included, print a colon, then print the value right-justified
-    if (value) {
-      lcd_put_u8str(F(":"));
-      if (extra_row) {
-        // Assume that value is numeric (with no descender)
-        baseline += EDIT_FONT_ASCENT + 2;
-        onpage = PAGE_CONTAINS(baseline - (EDIT_FONT_ASCENT - 1), baseline);
+      // If a value is included, print a colon, then print the value right-justified
+      if (value) {
+        lcd_put_u8str(F(":"));
+        if (extra_row) {
+          // Assume that value is numeric (with no descender)
+          baseline += EDIT_FONT_ASCENT + 2;
+          onpage = PAGE_CONTAINS(baseline - (EDIT_FONT_ASCENT - 1), baseline);
+        }
+        if (onpage) {
+          lcd_put_lchar(((lcd_chr_fit - 1) - (vallen * prop + 1)) * one_chr_width, baseline, ' '); // Right-justified, padded, add a leading space
+          lcd_put_u8str(value);
+        }
       }
-      if (onpage) {
-        lcd_put_lchar(((lcd_chr_fit - 1) - (vallen * prop + 1)) * one_chr_width, baseline, ' '); // Right-justified, padded, add a leading space
-        lcd_put_u8str(value);
-      }
-    }
-    TERN_(USE_BIG_EDIT_FONT, ui.set_font(FONT_MENU));
+
+    #endif // !USE_BIG_EDIT_FONT
   }
 
   inline void draw_boxed_string(const u8g_uint_t x, const u8g_uint_t y, FSTR_P const fstr, const bool inv) {
@@ -521,8 +648,8 @@ void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
     if (inv) u8g.setColorIndex(1);
   }
 
-  void MenuItem_confirm::draw_select_screen(FSTR_P const yes, FSTR_P const no, const bool yesno, FSTR_P const fpre, const char * const string/*=nullptr*/, FSTR_P const suff/*=nullptr*/) {
-    ui.draw_select_screen_prompt(fpre, string, suff);
+  void MenuItem_confirm::draw_select_screen(FSTR_P const yes, FSTR_P const no, const bool yesno, FSTR_P const fpre, const char * const string/*=nullptr*/, FSTR_P const fsuf/*=nullptr*/) {
+    ui.draw_select_screen_prompt(fpre, string, fsuf);
     if (no)  draw_boxed_string(1, LCD_HEIGHT - 1, no, !yesno);
     if (yes) draw_boxed_string(LCD_WIDTH - (utf8_strlen(yes) * (USE_WIDE_GLYPH ? 2 : 1) + 1), LCD_HEIGHT - 1, yes, yesno);
   }
@@ -530,13 +657,13 @@ void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
   #if HAS_MEDIA
 
     void MenuItem_sdbase::draw(const bool sel, const uint8_t row, FSTR_P const, CardReader &theCard, const bool isDir) {
-      if (mark_as_selected(row, sel)) {
-        const uint8_t maxlen = LCD_WIDTH - isDir;
-        if (isDir) lcd_put_lchar(LCD_STR_FOLDER[0]);
-        const pixel_len_t pixw = maxlen * (MENU_FONT_WIDTH);
-        pixel_len_t n = pixw - lcd_put_u8str_max(ui.scrolled_filename(theCard, maxlen, row, sel), pixw);
-        while (n > MENU_FONT_WIDTH) n -= lcd_put_u8str(F(" "));
-      }
+      if (!mark_as_selected(row, sel)) return;
+
+      const uint8_t maxlen = LCD_WIDTH - isDir;
+      if (isDir) lcd_put_lchar(LCD_STR_FOLDER[0]);
+      const pixel_len_t pixw = maxlen * (MENU_FONT_WIDTH);
+      pixel_len_t n = pixw - lcd_put_u8str_max(ui.scrolled_filename(theCard, maxlen, sel), pixw);
+      for (; n > MENU_FONT_WIDTH; n -= MENU_FONT_WIDTH) lcd_put_u8str(F(" "));
     }
 
   #endif // HAS_MEDIA
@@ -628,7 +755,10 @@ void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
 
   #endif // AUTO_BED_LEVELING_UBL
 
-  #if ANY(BABYSTEP_ZPROBE_GFX_OVERLAY, MESH_EDIT_GFX_OVERLAY)
+  #if ANY(BABYSTEP_GFX_OVERLAY, MESH_EDIT_GFX_OVERLAY)
+
+    #pragma GCC diagnostic push
+    #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
 
     //
     // Draw knob rotation => Z motion key for:
@@ -725,6 +855,8 @@ void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
       B00001100,B00000000
     };
 
+    #pragma GCC diagnostic pop
+
     void MarlinUI::zoffset_overlay(const int8_t dir) {
       const unsigned char *rot_up = TERN(OVERLAY_GFX_REVERSE, ccw_bmp,  cw_bmp),
                         *rot_down = TERN(OVERLAY_GFX_REVERSE,  cw_bmp, ccw_bmp);
@@ -746,7 +878,7 @@ void MarlinUI::clear_lcd() { } // Automatically cleared by Picture Loop
       }
     }
 
-  #endif // BABYSTEP_ZPROBE_GFX_OVERLAY || MESH_EDIT_GFX_OVERLAY
+  #endif // BABYSTEP_GFX_OVERLAY || MESH_EDIT_GFX_OVERLAY
 
 #endif // HAS_MARLINUI_MENU
 

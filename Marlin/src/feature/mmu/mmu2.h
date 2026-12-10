@@ -55,10 +55,12 @@ public:
   static void set_filament_type(const uint8_t index, const uint8_t type);
 
   static bool unload();
-  static void load_filament(uint8_t);
-  static void load_all();
-  static bool load_filament_to_nozzle(const uint8_t index);
+  static void load_to_feeder(const uint8_t index);
+  static bool load_to_nozzle(const uint8_t index);
   static bool eject_filament(const uint8_t index, const bool recover);
+
+  // @return Firmware build number reported by the connected MMU.
+  static uint16_t getMMUFWVersion() { return mmu_fw_buildnr; }
 
 private:
   static bool rx_str(FSTR_P fstr);
@@ -69,14 +71,15 @@ private:
 
   static bool rx_ok();
   static bool rx_start();
-  static void check_version();
+  static void check_version(const uint16_t buildnr);
 
   static void command(const uint8_t cmd);
   static bool get_response();
   static void manage_response(const bool move_axes, const bool turn_off_nozzle);
 
-  static void load_to_nozzle();
-  static void execute_extruder_sequence(const E_Step * sequence, int steps);
+  static void execute_extruder_sequence(const E_Step * const sequence, const uint8_t steps);
+  static void ramming_sequence();
+  static void load_to_nozzle_sequence();
 
   static void filament_runout();
 
@@ -89,18 +92,18 @@ private:
     FORCE_INLINE static bool load_to_gears() { return true; }
   #endif
 
-  #if ENABLED(MMU_EXTRUDER_SENSOR)
+  #if ENABLED(MMU2_EXTRUDER_SENSOR)
     #define MMU_LOAD_FEEDRATE 19.02f // (mm/s)
     static void mmu_continue_loading();
   #endif
 
-  static bool _enabled, ready, mmu_print_saved;
+  static bool _enabled, ready;
+  static uint16_t mmu_fw_buildnr;
 
   static uint8_t cmd, cmd_arg, last_cmd, extruder;
   static int8_t state;
   static volatile int8_t finda;
   static volatile bool finda_runout_valid;
-  static int16_t version, buildnr;
   static millis_t prev_request, prev_P0_request;
   static char rx_buffer[MMU_RX_SIZE], tx_buffer[MMU_TX_SIZE];
 
