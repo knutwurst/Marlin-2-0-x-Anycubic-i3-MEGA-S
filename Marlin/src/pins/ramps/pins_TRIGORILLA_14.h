@@ -110,7 +110,7 @@
 // - TRIGORILLA_MAPPING_CHIRON
 // - TRIGORILLA_MAPPING_I3MEGA
 //
-#define CONTROLLER_FAN_PIN            FAN1_PIN
+#define CONTROLLER_FAN_PIN              FAN1_PIN
 
 //#define ANYCUBIC_4_MAX_PRO_ENDSTOPS
 #if ENABLED(ANYCUBIC_4_MAX_PRO_ENDSTOPS)
@@ -122,10 +122,11 @@
   // Chiron uses AUX header for Y and Z endstops
   #define Y_STOP_PIN                          42  // AUX (1)
   #if DISABLED(KNUTWURST_ONE_Z_ENDSTOP)
-    #define Z_STOP_PIN                          43  // AUX (2)
+    #define Z_STOP_PIN                        43  // AUX (2)
   #endif
   #ifndef Z2_STOP_PIN
-     #define Z2_STOP_PIN                      18  // Z-
+    #define X_MAX_PIN                         18  // If X_MAX_PIN != Z2_STOP_PIN homing sensor trigger state is "Inverted".
+    #define Z2_STOP_PIN                       18  // Z-
   #endif
 
   #ifndef Z_MIN_PROBE_PIN
@@ -140,9 +141,9 @@
   #endif
 
   #if ANY(KNUTWURST_CHIRON, KNUTWURST_4MAXP2)
-    #define FIL_RUNOUT_PIN 33
+    #define FIL_RUNOUT_PIN                    33
   #else
-    #define FIL_RUNOUT_PIN 19
+    #define FIL_RUNOUT_PIN                    19
   #endif
 
   #if ENABLED(TRIGORILLA_MAPPING_CHIRON)

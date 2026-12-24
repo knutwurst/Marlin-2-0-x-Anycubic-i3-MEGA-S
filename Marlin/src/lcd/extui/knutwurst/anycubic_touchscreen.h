@@ -191,19 +191,20 @@ class AnycubicTouchscreenClass {
   public:
     AnycubicTouchscreenClass();
 
-    void Setup();
-    void CommandScan();
-    void FilamentRunout();
-    void DoFilamentRunoutCheck();
-    void UserConfirmRequired(const char*);
-    void SDCardStateChange(bool);
-    void SDCardError();
-    void KillTFT();
-    void OnPrintTimerStarted();
-    void OnPrintTimerPaused();
-    void OnPrintTimerStopped();
+    void onSetup();
+    void onCommandScan();
+    void onKillTFT();
+    void onSDCardStateChange(bool);
+    void onSDCardError();
+    void onFilamentRunout();
+    void onUserConfirmRequired(const char*);
+    void onPrintTimerStarted();
+    void onPrintTimerPaused();
+    void onPrintTimerStopped();
 
-#if BOTH(ANYCUBIC_TFT_DEBUG, KNUTWURST_DGUS2_TFT)
+    void DoFilamentRunoutCheck();
+
+#if ALL(ANYCUBIC_TFT_DEBUG, KNUTWURST_DGUS2_TFT)
     void Command(const char* const command);
 #endif
 
