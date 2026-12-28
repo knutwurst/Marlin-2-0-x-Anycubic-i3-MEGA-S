@@ -846,7 +846,7 @@ void AnycubicTouchscreenClass::HandleSpecialMenu() {
   else if ((strcasestr_P(currentTouchscreenSelection, PSTR(SM_BLTOUCH_L)) != NULL) ||
            (strcasestr_P(currentTouchscreenSelection, PSTR(SM_BLTOUCH_S)) != NULL)) {
     SERIAL_ECHOLNPGM("Special Menu: BLTouch Leveling");
-    injectCommands(F("G28\nG29\nG90\nM300 S440 P200\nM300 S660 P250\nM300 S880 P300\nG1 Z30 "
+    injectCommands(F("G28\nG29\nM500\nG90\nM300 S440 P200\nM300 S660 P250\nM300 S880 P300\nG1 Z30 "
                      "F4000\nG1 X0 F4000\nG91\nM84\nM420 S1"));
     BUZZ(105, 1108);
     BUZZ(210, 1661);
@@ -864,7 +864,7 @@ void AnycubicTouchscreenClass::HandleSpecialMenu() {
     #endif
 
   else if ((strcasestr_P(currentTouchscreenSelection, PSTR(SM_PAUSE_L)) != NULL) ||
-           (strcasestr_P(currentTouchscreenSelection, PSTR(SM_PAUSE_L)) != NULL)) {
+           (strcasestr_P(currentTouchscreenSelection, PSTR(SM_PAUSE_S)) != NULL)) {
     SERIAL_ECHOLNPGM("Special Menu: Fil. Change Pause");
     injectCommands(F("M600"));
   } else if ((strcasestr_P(currentTouchscreenSelection, PSTR(SM_RESUME_L)) != NULL) ||
@@ -1299,19 +1299,17 @@ void AnycubicTouchscreenClass::RenderCurrentFolder(uint16_t selectedNumber) {
         fileNameWasCut = true;
         fileNameLen    = MAX_PRINTABLE_FILENAME_LEN;
       }
-      static char outputString[MAX_PRINTABLE_FILENAME_LEN];
+      static char outputString[MAX_PRINTABLE_FILENAME_LEN + 1];
   #else
-      char outputString[fileNameLen];
+      char outputString[fileNameLen + 1];
   #endif
 
-      // Bugfix for non-printable special characters which are now replaced by underscores.
-      for (unsigned int i = 0; i <= fileNameLen; i++) {
-        if (isPrintable(fileName[i])) {
-          outputString[i] = fileName[i];
-        } else {
-          outputString[i] = '_';
-        }
+      // Replace non-printable characters with underscores. Stop before the
+      // source NUL so the destination always has room for its own terminator.
+      for (unsigned int i = 0; i < fileNameLen; i++) {
+        outputString[i] = isPrintable(fileName[i]) ? fileName[i] : '_';
       }
+      outputString[fileNameLen] = '\0';
 
   // I know, it's ugly, but it's faster than a string lib
   #if ENABLED(KNUTWURST_DGUS2_TFT)
@@ -1334,7 +1332,10 @@ void AnycubicTouchscreenClass::RenderCurrentFolder(uint16_t selectedNumber) {
           outputString[i] = ' ';
         }
         // fix for .GCO files, which are not displayed correctly.
-        if (outputString[fileNameLen - 4] == '.') {
+        // Expansion to ".gcode" needs two extra characters, so skip it when
+        // the name is already too long for the padded DGUS field.
+        if (fileNameLen >= 4 && (fileNameLen + 2) <= MAX_PRINTABLE_FILENAME_LEN
+            && outputString[fileNameLen - 4] == '.') {
           outputString[fileNameLen - 4] = '.';
           outputString[fileNameLen - 3] = 'g';
           outputString[fileNameLen - 2] = 'c';
@@ -1344,8 +1345,6 @@ void AnycubicTouchscreenClass::RenderCurrentFolder(uint16_t selectedNumber) {
         }
         outputString[MAX_PRINTABLE_FILENAME_LEN] = '\0';
       }
-  #else
-      outputString[fileNameLen] = '\0';
   #endif
 
 
