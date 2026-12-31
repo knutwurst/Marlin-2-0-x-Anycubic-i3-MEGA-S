@@ -6,7 +6,7 @@ Marlin is optimized to build with the **PlatformIO IDE** extension for **Visual 
 
 ### Wenn dir gefällt, was ich mache, kannst du mir hier einen Kaffee spendieren*: [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://paypal.me/oliverkoester)
 
-<sub>*Es muss jetzt keine großzügige Spende sein. Ein paar Cent reichen um mir zu zeigen, wer überhaupt Interesse daran hat und wem die Weiterentwicklung wichtig ist. So bleibt die Motivation da und ich weiß einfach, dass ich nicht für die Tonne programmiere ;)<sub>
+<sub>*Jeder Betrag hilft, auch ein kleiner. Deine Unterstützung zeigt mir, dass das Projekt genutzt wird, und motiviert mich, es weiterzuentwickeln.<sub>
 
 ## Overview
 
@@ -19,7 +19,7 @@ Marlin is optimized to build with the **PlatformIO IDE** extension for **Visual 
 
 ### If you like what I do you can buy me a coffee*: [![Donate](https://img.shields.io/badge/Donate-PayPal-green.svg)](https://paypal.me/oliverkoester)
 
-<sub>*It doesn't have to be a generous donation. A few cents are enough to show me who is interested in further development. So the motivation stays and I just know that I am not programming for the bin ;)<sub>
+<sub>*Any amount helps, even a small one. Your support shows me that people use this project and motivates me to keep developing it.<sub>
 
 ## Support
 
@@ -29,4 +29,4 @@ If you like what I do, you can buy me a coffee*:
   <a href="https://ko-fi.com/knutwurst"><img src="https://img.shields.io/badge/Buy%20me%20a%20coffee-on%20Ko--fi-00BFA5?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Support me on Ko-fi" width="380"></a>
 </p>
 
-<sub>*It doesn't have to be a big donation. A few cents show me who uses the tool and cares about where it goes next. That keeps me motivated, and I know I'm not coding for the bin ;)</sub>
+<sub>*Any amount helps, even a small one. Your support shows me that people use this project and motivates me to keep developing it.</sub>
